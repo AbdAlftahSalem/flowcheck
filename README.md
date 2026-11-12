@@ -1,0 +1,295 @@
+# flowcheck
+
+**Write what your app should do in a JSON file. One command runs it on the real app, taps through it by itself, checks every screen, and gives you a report with screenshots and a video.**
+
+```
+dart run flowcheck run flowcheck/login.json -d emulator-5554
+```
+
+```
+▶ 1 see "Sign in"                         ✅
+▶ 2 type "test@example.com" into Email    ✅
+▶ 3 type "••••••" into Password           ✅
+▶ 4 tap "Sign in"                         ✅
+▶ 5 see SnackBar                          ✅
+▶ 6 check the screen (2 sizes, text ×1.3) ⚠️ clipped_text: text shortened with …: "Welcome back, Abd Alft…" @360×640
+▶ 7 explore every button on this screen
+    7.1 tap «Notifications»               ✅
+    7.2 tap «Water»                       ❌ overflow: A RenderFlex overflowed by 14 pixels on the right.
+report: flowcheck_report/index.html
+```
+
+You don't write test code. flowcheck writes the integration test for you, runs it, and brings the results back.
+
+---
+
+## What it checks on every screen
+
+| Check | What it finds | Fails the step by default |
+|---|---|---|
+| `overflow` | the yellow-black stripes: a Row/Column that does not fit, with the widget that caused it | yes |
+| `exception` | any Flutter error thrown while the step ran | yes |
+| `image_error` | an image that failed to load (404, bad data, missing asset) | yes |
+| `image_missing` | an image box on screen with no picture in it | no (warning) |
+| `clipped_text` | text cut at `maxLines` or shortened with `…` | no (warning) |
+| `small_tap_target` | a button smaller than 40×40 (hard to press with a finger) | no (warning) |
+| `slow_step` | a step that took longer than `slow_step_ms` (8 s) | no (warning) |
+
+flowcheck reads the widget and render tree from inside the app, so it says *which* widget overflowed and *where*, not just that a picture looks wrong.
+
+Choose what fails a run with `"fail_on": ["overflow", "exception", "clipped_text"]`.
+
+---
+
+## Setup (2 minutes)
+
+1. Add to `dev_dependencies` in your app's `pubspec.yaml`:
+
+```yaml
+dev_dependencies:
+  integration_test:
+    sdk: flutter
+  flutter_driver:        # only needed for phones and emulators
+    sdk: flutter
+  flowcheck:
+    git: https://github.com/AbdAlftahSalem/flowcheck.git
+```
+
+2. `flutter pub get`
+3. `dart run flowcheck init` creates `flowcheck/login.json` (an example) and `flowcheck/flowcheck.schema.json` (autocomplete in VS Code / Android Studio).
+4. Edit the example, then run it.
+
+flowcheck calls your `lib/main.dart`'s `main()` to start the app, exactly like a user opening it.
+
+---
+
+## A flow file
+
+```json
+{
+  "$schema": "./flowcheck.schema.json",
+  "name": "login",
+  "description": "Sign in and land on the home screen",
+  "vars": { "email": "test@example.com" },
+  "steps": [
+    { "expect": "Sign in" },
+    { "enter_text": "Email", "value": "${email}" },
+    { "enter_text": "Password", "value": "${env.APP_PASSWORD}" },
+    { "tap": "Sign in" },
+    { "expect": { "type": "SnackBar" }, "note": "a success message shows" },
+    { "expect": "Home", "timeout_ms": 30000 },
+    { "expect_count": { "type": "BottomNavigationBarItem" }, "count": 4 },
+    { "check": "screen", "sizes": [[360, 640], [430, 932]], "text_scales": [1.3] },
+    { "explore": "screen", "max": 15 }
+  ]
+}
+```
+
+- Each step has **one action** and optional `note` (what the report shows), `timeout_ms`, `optional: true` (a failure does not stop the flow).
+- Passwords never go in the file: `${env.APP_PASSWORD}` reads the environment, and the report shows `••••••`.
+
+### Pointing at a widget
+
+A target is the visible text, or an object:
+
+| You write | It finds |
+|---|---|
+| `"Sign in"` | the widget showing exactly that text (a button wins over a title with the same words) |
+| `{"text_contains": "Sign"}` | text that contains it |
+| `{"key": "login_btn"}` | `ValueKey<String>('login_btn')` |
+| `{"label": "Back"}` | a semantics label or tooltip |
+| `{"type": "FloatingActionButton"}` | a widget by its type |
+| `{"icon": "add"}` | a Material icon |
+| `"index": 2` | the 3rd match |
+
+Text fields are found by their **label**, **hint**, or the **text written above them**: `{"enter_text": "Email"}`.
+
+If the widget is below the fold, flowcheck scrolls it into view by itself.
+
+---
+
+## All actions
+
+| Action | Example | Does |
+|---|---|---|
+| `tap` | `{"tap": "Save"}` · `{"tap": {"x": 20, "y": 700}}` | tap |
+| `double_tap` | `{"double_tap": {"key": "photo"}}` | double tap |
+| `long_press` | `{"long_press": "Item 1"}` | long press |
+| `enter_text` | `{"enter_text": "Name", "value": "Ali", "submit": true}` | type into a field |
+| `clear_text` | `{"clear_text": "Name"}` | empty a field |
+| `dismiss_keyboard` | `{"dismiss_keyboard": true}` | hide the keyboard |
+| `expect` | `{"expect": "Saved"}` | wait until it shows |
+| `expect_gone` | `{"expect_gone": {"type": "CircularProgressIndicator"}}` | wait until it's gone |
+| `expect_count` | `{"expect_count": {"type": "Card"}, "min": 1}` | count matches (`count`, `min`, `max`) |
+| `wait` | `{"wait": 1500}` | wait ms |
+| `wait_until` | `{"wait_until": "idle"}` | wait until no loader is on screen |
+| `scroll` | `{"scroll": "down", "by": 600}` | scroll the page |
+| `scroll_until` | `{"scroll_until": "Settings"}` | scroll until it shows |
+| `swipe` | `{"swipe": "left"}` · `{"swipe": {"text": "Card"}, "direction": "right"}` | swipe |
+| `drag` | `{"drag": "Slider", "by": [120, 0]}` | drag |
+| `pull_to_refresh` | `{"pull_to_refresh": true}` | pull to refresh |
+| `back` | `{"back": true}` | system back (closes dialogs too) |
+| `check` | `{"check": "screen", "sizes": [[360,640]], "text_scales": [1.3]}` | check the screen now, also at other sizes and font sizes |
+| `screenshot` | `{"screenshot": "cart"}` | a named screenshot |
+| `explore` | `{"explore": "screen", "max": 20, "deny": ["Pay"]}` | **tap every button on this screen by itself**, check each screen it opens, come back |
+| `set` | `{"set": {"farm": "Farm 1"}}` | set a variable (`${farm}`) |
+| `repeat` | `{"repeat": 3, "steps": [...]}` | repeat (`${i}` = 0, 1, 2) |
+| `if` | `{"if": "Allow", "then": [{"tap": "Allow"}]}` | run steps only if something is on screen (permission dialogs, onboarding) |
+| `include` | `{"include": "login.json"}` | insert another flow's steps (reuse login everywhere) |
+| `log` | `{"log": "logged in as ${email}"}` | a line in the report |
+
+### `explore`
+
+Taps every button on the current screen, one by one: checks each screen it opens for overflow / errors / broken images, takes a screenshot, then goes back. Buttons whose text contains `logout`, `delete`, `حذف`, `تسجيل الخروج`, … are never tapped (`explore_deny` to change the list, `deny` per step).
+
+### `check` with sizes
+
+```json
+{ "check": "screen", "sizes": [[320, 568], [360, 640], [390, 844], [430, 932]], "text_scales": [1.0, 1.3, 1.5] }
+```
+
+The same screen is re-laid-out at each size and font scale, without restarting the app. Each variant gets its own screenshot in the report, and every problem says the size it appeared at. Set it once for the whole flow with `"check_matrix": {...}`.
+
+---
+
+## Flow settings
+
+| Field | Default | Meaning |
+|---|---|---|
+| `settle_ms` | 600 | time to let animations finish after each action |
+| `timeout_ms` | 20000 | default wait for `expect`, `tap`… |
+| `check_every_step` | true | run the screen checks after every step |
+| `video` | true | record the run video |
+| `show_taps` | true | a blue ring on the phone screen itself where each tap lands, so you can follow the run live |
+| `slow_step_ms` | 8000 | slower steps get a `slow_step` warning |
+| `fail_on` | overflow, exception, image_error | problem kinds that fail a step |
+| `check_matrix` | none | default sizes / text scales for every `check` |
+| `explore_deny` | logout, delete, حذف… | words `explore` never taps |
+
+---
+
+## Running
+
+```
+dart run flowcheck run flowcheck/login.json -d emulator-5554
+dart run flowcheck run flowcheck/              # every .json in the folder (files starting with _ are skipped: use them for includes)
+dart run flowcheck run flowcheck/ -d linux     # desktop build, fastest loop
+dart run flowcheck validate flowcheck/*.json   # check files without running
+dart run flowcheck schema                      # print the JSON schema
+```
+
+Options: `-d <device>`, `--out <dir>`, `--dart-define K=V`, `--no-video`, `--keep-frames`, `--open`.
+
+Exit code is 0 when every step passed, so it drops straight into CI.
+
+---
+
+## The report
+
+`flowcheck_report/`
+
+```
+index.html                one card per flow
+junit.xml                 for CI (GitHub Actions, GitLab, Codemagic)
+<flow>/report.html        every step, its screenshot, its problems; filter failed / warnings; tap to zoom
+<flow>/report.json        the same as data
+<flow>/run.mp4            the whole run as a video, with a blue ring where each tap landed (needs ffmpeg)
+<flow>/shots/             step screenshots and the size / font variants
+```
+
+---
+
+## How it works
+
+```
+flow.json ──► flowcheck CLI ──► integration_test/flowcheck_generated_test.dart
+                                   │
+                                   ▼  flutter test (desktop) / flutter drive (phone)
+                           your real app, started from main()
+                                   │
+              for each step:  find widget ─► act ─► settle ─► check render tree ─► screenshot
+                                   │
+                                   ▼
+                       report files ──► (phone: sent back over the test driver)
+                                   │
+                                   ▼
+                     index.html · report.html · run.mp4 · junit.xml
+```
+
+Code layout: one file per job.
+
+```
+lib/src/model/      flow.dart, step_spec.dart, target.dart     what a flow file means
+lib/src/engine/     flow_runner.dart, locator.dart, vars.dart  running steps, finding widgets, ${vars}
+lib/src/actions/    one file per group of actions + registry.dart
+lib/src/checks/     one file per check + screen_scanner.dart + error_collector.dart
+lib/src/explore/    explorer.dart                              the auto-tapper
+lib/src/capture/    frame_recorder.dart                        screenshots, video frames, tap ring
+lib/src/report/     html, json, junit writers
+lib/src/cli/        commands (run, init, validate, schema), generator, video
+```
+
+Adding an action: a class extending `FlowAction` in `actions/`, listed in `ActionRegistry` and `FlowParser.actions`.
+Adding a check: a class extending `ScreenCheck` in `checks/`, listed in `ScreenScanner.all`.
+
+---
+
+## Notes
+
+- Your app's `main()` must start the app (it usually does). Services that need a real phone (push, camera) behave as they do in any integration test.
+- On a phone the report travels back through the test driver; on desktop it is written directly.
+- Real backend: flowcheck taps for real. Point it at a test server and a test account.
+
+
+## Waiting for the API, and seeing what it did
+
+flowcheck watches every HTTP request the app sends (Dio, package:http, images, plain `dart:io`: they all go through `HttpClient`). After each action it waits until no request is open and no loader is on screen, then moves on, so you never write `wait` for data.
+
+Each step in the report lists its requests (method, path, status, time) and how long it waited. Two warnings come from this:
+
+| kind | when |
+|---|---|
+| `api_error` | a request answered 4xx/5xx |
+| `duplicate_request` | the same GET was sent 3+ times in one step (usually a widget re-fetching on rebuild) |
+| `slow_data` | data still loading after `data_timeout_ms` (15 s) |
+
+Turn the automatic wait off with `"wait_for_data": false`, or wait explicitly with `{"wait_until": "network"}`.
+
+
+## A fake phone: camera, gallery, permissions, location
+
+No system dialog ever opens during a run. The flow says what the phone answers:
+
+```json
+{
+  "name": "camera_and_location",
+  "device": {
+    "permissions": {"camera": "grant", "location": "grant"},
+    "image": "fixtures/selfie.jpg",
+    "location": {"lat": 31.5017, "lng": 34.4668}
+  },
+  "steps": [
+    {"tap": "Take photo"},
+    {"expect": "Photo saved"},
+    {"set_device": {"permissions": {"camera": "deny"}}, "note": "now the user says no"},
+    {"tap": "Take photo"},
+    {"expect": "Camera is off. Allow it in settings."},
+    {"set_device": {"image": "cancel"}, "note": "the user closes the camera"},
+    {"tap": "Take photo"},
+    {"expect": "No photo taken"}
+  ]
+}
+```
+
+| key | what it does |
+|---|---|
+| `permissions` | `"grant"`, `"deny"`, `"deny_forever"` for all, or per permission (`camera`, `microphone`, `location`, `photos`, `notification`, `storage`, …) — answers permission_handler and geolocator |
+| `image` | the file the camera and the gallery return (image_picker), or `"cancel"` for a user who backs out. The file is packed into the flow, so a phone run has it too |
+| `location` | the position geolocator returns |
+| `channels` | any other plugin: `{"channel.name": {"method": value}}` |
+
+`{"set_device": {...}}` changes any of it from that step on. Each step in the report lists what the app asked the phone for (`permission asked: camera → denied`, `image from camera`, `location read: …`).
+
+The `example/` app is a profile page with a camera button and a location button; `example/flowcheck/camera_and_location.json` runs all three cases on it.
+
+Tested: Linux desktop. Android/iOS use the same plugin interfaces but have not been run yet. A fake microphone recording is not there yet (the microphone *permission* is).
