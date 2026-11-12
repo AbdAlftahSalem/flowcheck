@@ -5,7 +5,16 @@ import 'step_spec.dart';
 
 /// Screen sizes and text scales a `check` runs the screen at.
 class CheckMatrix {
-  const CheckMatrix({this.sizes = const [], this.textScales = const []});
+  const CheckMatrix({this.sizes = const [], this.textScales = const [], this.themes = const [], this.locales = const []});
+
+  /// Brightness to look at the screen in: "dark" and/or "light". The app must
+  /// follow the system brightness (themeMode: ThemeMode.system) for it to change.
+  final List<String> themes;
+
+  /// Locales to look at the screen in, e.g. ["en", "ar"]: an RTL language flips
+  /// the layout, so mirrored overflows and wrong icons show up. The app must list
+  /// the locale in supportedLocales and follow the system locale.
+  final List<String> locales;
 
   /// Logical sizes, e.g. [(360, 640), (430, 932)]. Empty = the current size only.
   final List<(double, double)> sizes;
@@ -13,7 +22,7 @@ class CheckMatrix {
   /// Text scale factors, e.g. [1.0, 1.3]. Empty = the current scale only.
   final List<double> textScales;
 
-  bool get isEmpty => sizes.isEmpty && textScales.isEmpty;
+  bool get isEmpty => sizes.isEmpty && textScales.isEmpty && themes.isEmpty && locales.isEmpty;
 
   factory CheckMatrix.parse(Object? v) {
     if (v is! Map) return const CheckMatrix();
@@ -23,6 +32,11 @@ class CheckMatrix {
           if (s is List && s.length == 2) ((s[0] as num).toDouble(), (s[1] as num).toDouble()),
       ],
       textScales: [for (final t in (v['text_scales'] as List? ?? const [])) (t as num).toDouble()],
+      themes: [
+        for (final t in (v['themes'] as List? ?? const []))
+          if ('$t' == 'dark' || '$t' == 'light') '$t',
+      ],
+      locales: [for (final l in (v['locales'] as List? ?? const [])) '$l'],
     );
   }
 }
@@ -41,6 +55,9 @@ class FlowSettings {
     this.device,
     this.missingPluginIsWarning = false,
     this.duplicateRequestMin = 2,
+    this.baseline,
+    this.updateBaseline = false,
+    this.visualThreshold = 0.5,
     this.failOn = const {'overflow', 'exception', 'image_error'},
     this.matrix = const CheckMatrix(),
     this.exploreDeny = const ['logout', 'log out', 'sign out', 'delete', 'remove', 'تسجيل الخروج', 'خروج', 'حذف', 'إزالة'],
@@ -76,6 +93,15 @@ class FlowSettings {
   /// Default sizes / text scales for every `check` step.
   final CheckMatrix matrix;
 
+  /// Folder of approved screenshots to compare every step with (desktop runs).
+  final String? baseline;
+
+  /// Save this run's pictures as the new baseline instead of comparing.
+  final bool updateBaseline;
+
+  /// Percent of the screen that may change before it is a `visual_change`.
+  final double visualThreshold;
+
   /// The same GET (path and query) this many times in one step is a `duplicate_request`.
   final int duplicateRequestMin;
 
@@ -100,6 +126,9 @@ class FlowSettings {
         device: DeviceSettings.parse(j['device']),
         missingPluginIsWarning: j['missing_plugin_is_warning'] == true,
         duplicateRequestMin: (j['duplicate_request_min'] as num?)?.toInt() ?? 2,
+        baseline: j['baseline'] == true ? 'flowcheck/baseline' : (j['baseline'] is String ? j['baseline'] as String : null),
+        updateBaseline: j['update_baseline'] == true,
+        visualThreshold: (j['visual_threshold'] as num?)?.toDouble() ?? 0.5,
         failOn: j['fail_on'] is List ? {for (final k in j['fail_on'] as List) k.toString()} : const {'overflow', 'exception', 'image_error'},
         matrix: CheckMatrix.parse(j['check_matrix']),
         exploreDeny: j['explore_deny'] is List

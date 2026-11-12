@@ -9,6 +9,7 @@ import 'action.dart';
 /// Checks the screen now, optionally at other sizes and text scales:
 ///   {"check": "screen"}
 ///   {"check": "screen", "sizes": [[360, 640], [430, 932]], "text_scales": [1.3]}
+///   {"check": "screen", "themes": ["dark"], "locales": ["en", "ar"]}
 class CheckAction extends FlowAction {
   const CheckAction();
   @override
@@ -21,6 +22,8 @@ class CheckAction extends FlowAction {
     final extra = [
       if (m.sizes.isNotEmpty) '${m.sizes.length} sizes',
       if (m.textScales.isNotEmpty) 'text ×${m.textScales.join('/')}',
+      if (m.themes.isNotEmpty) m.themes.join('/'),
+      if (m.locales.isNotEmpty) m.locales.join('/'),
     ];
     return 'check the screen${extra.isEmpty ? '' : ' (${extra.join(', ')})'}';
   }
@@ -47,19 +50,46 @@ class CheckAction extends FlowAction {
         await _look(ctx, label);
       }
       view.physicalSize = original;
+      final pd = ctx.tester.platformDispatcher;
       for (final t in m.textScales) {
-        ctx.tester.platformDispatcher.textScaleFactorTestValue = t;
+        pd.textScaleFactorTestValue = t;
         await _look(ctx, 'text ×$t');
+      }
+      pd.clearTextScaleFactorTestValue();
+      for (final th in m.themes) {
+        final before = await ctx.recorder.capture();
+        pd.platformBrightnessTestValue = th == 'dark' ? Brightness.dark : Brightness.light;
+        final png = await _look(ctx, th);
+        if (before != null && png != null && th == 'dark' && _same(before, png)) {
+          ctx.current.device.add('dark: the screen did not change (the app does not follow the system theme)');
+        }
+      }
+      pd.clearPlatformBrightnessTestValue();
+      for (final l in m.locales) {
+        final parts = l.split(RegExp('[-_]'));
+        pd.localesTestValue = [Locale(parts.first, parts.length > 1 ? parts[1] : null)];
+        await _look(ctx, l);
       }
     } finally {
       view.physicalSize = original;
-      ctx.tester.platformDispatcher.clearTextScaleFactorTestValue();
+      final pd = ctx.tester.platformDispatcher;
+      pd.clearTextScaleFactorTestValue();
+      pd.clearPlatformBrightnessTestValue();
+      pd.clearLocalesTestValue();
       await ctx.settle(400);
       ctx.errors.drain();
     }
   }
 
-  Future<void> _look(StepContext ctx, String label) async {
+  static bool _same(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  Future<List<int>?> _look(StepContext ctx, String label) async {
     await ctx.settle(500);
     final found = <Problem>[...ctx.errors.drain(), ...ctx.scanNow()];
     for (final p in found) {
@@ -67,6 +97,7 @@ class CheckAction extends FlowAction {
     }
     final png = await ctx.recorder.capture();
     if (png != null) ctx.current.variants[label] = png;
+    return png;
   }
 }
 
