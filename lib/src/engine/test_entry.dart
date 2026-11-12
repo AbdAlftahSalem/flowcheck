@@ -1,0 +1,111 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+
+import '../model/flow.dart';
+import '../report/flow_report.dart';
+import '../report/report_bundle.dart';
+import 'flow_runner.dart';
+import 'network_watch.dart';
+
+const String _outDir = String.fromEnvironment('FLOWCHECK_OUT');
+
+/// Registers one test per flow. The generated integration test calls this.
+///
+/// [appMain] starts the app (your `main`). It runs once; each next flow goes on
+/// from the screen the previous one ended on.
+void flowcheckTests({required FutureOr<void> Function() appMain, required List<String> flows, String? appPackage, Duration startup = const Duration(seconds: 60)}) {
+  NetworkWatch.appPackage = appPackage;
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+  var started = false;
+  final sent = <String, Object>{};
+
+  for (final src in flows) {
+    final flow = UiFlow.parse(src);
+    testWidgets('flowcheck: ${flow.name}', (tester) async {
+      if (!started) {
+        started = true;
+        // Before the app runs, so every HttpClient it creates is watched.
+        NetworkWatch.install();
+        await appMain();
+        final end = DateTime.now().add(startup);
+        while (DateTime.now().isBefore(end)) {
+          await tester.pump(const Duration(milliseconds: 200));
+          if (find.byType(Scaffold).evaluate().isNotEmpty) break;
+        }
+      }
+      final runner = FlowRunner(tester, flow);
+      // A Future the app started and nobody awaited (a plugin call failing after
+      // its screen closed) throws outside any step. Inside this zone it becomes a
+      // problem on the step that is running, not a failed test with no report.
+      final done = Completer<FlowReport>();
+      runZonedGuarded(
+        () => runner.run().then(done.complete, onError: done.completeError),
+        (e, st) {
+          if (!runner.errors.takeUncaught(e, st) && !done.isCompleted) done.completeError(e, st);
+        },
+      );
+      final report = await done.future;
+      // Toasts and snackbars still animating when the test ends make Flutter fail
+      // the test while it tears the app down, even though every step passed.
+      await _letAnimationsFinish(tester);
+      final files = reportFiles(report, runner.recorder.frames);
+      final wrote = await _writeHere(tester, report.slug, files);
+      if (!wrote) {
+        // On a phone the files go to the computer through the test driver.
+        sent[report.slug] = {for (final e in files.entries) e.key: e.value is Uint8List ? base64Encode(e.value as Uint8List) : e.value};
+        binding.reportData = {'flowcheck': sent};
+      }
+      // ignore: avoid_print
+      print('FLOWCHECK_DONE ${report.slug} ${report.passed} ${report.warned} ${report.failed} ${report.skipped}');
+      expect(report.failed, 0, reason: '${report.failed} step(s) failed — open the flowcheck report');
+    }, timeout: const Timeout(Duration(minutes: 30)));
+  }
+}
+
+/// Writes straight to FLOWCHECK_OUT when this process can (desktop, simulator).
+Future<bool> _writeHere(WidgetTester tester, String slug, Map<String, Object> files) async {
+  if (_outDir.isEmpty) return false;
+  final ok = await tester.runAsync<bool>(() async {
+    try {
+      final root = Directory('$_outDir/$slug');
+      await root.create(recursive: true);
+      // A previous run's frames would mix into this video.
+      final frames = Directory('${root.path}/frames');
+      if (frames.existsSync()) frames.deleteSync(recursive: true);
+      for (final e in files.entries) {
+        final f = File('${root.path}/${e.key}');
+        await f.parent.create(recursive: true);
+        final v = e.value;
+        if (v is Uint8List) {
+          await f.writeAsBytes(v);
+        } else {
+          await f.writeAsString(v as String);
+        }
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  });
+  return ok ?? false;
+}
+
+/// Pumps until nothing has animated for [quiet] (a snackbar shows, waits, then
+/// animates out; the quiet window has to outlast its wait), at most [max].
+Future<void> _letAnimationsFinish(WidgetTester tester,
+    {Duration quiet = const Duration(seconds: 4), Duration max = const Duration(seconds: 12)}) async {
+  final end = DateTime.now().add(max);
+  var still = Duration.zero;
+  const step = Duration(milliseconds: 250);
+  while (still < quiet && DateTime.now().isBefore(end)) {
+    await tester.pump(step);
+    still = tester.binding.transientCallbackCount == 0 ? still + step : Duration.zero;
+  }
+}
