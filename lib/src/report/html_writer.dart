@@ -69,7 +69,7 @@ footer{color:var(--mut);text-align:center;font-size:12px;padding:24px}
       for (final n in s.network) {
         final st = n['status'];
         final bad = st is int && st >= 400;
-        b.writeln('<tr class="${bad ? 'bad' : ''}"><td>${esc('${n['method']}')}</td><td dir="ltr">${esc('${n['path']}')}</td>'
+        b.writeln('<tr class="${bad ? 'bad' : ''}"><td>+${n['at'] ?? '?'}ms</td><td>${esc('${n['method']}')}</td><td dir="ltr">${esc('${n['path']}${n['query'] ?? ''}')}</td>'
             '<td>${st ?? '…'}</td><td>${n['ms'] ?? '…'} ms</td></tr>');
       }
       b.writeln('</table></details>');

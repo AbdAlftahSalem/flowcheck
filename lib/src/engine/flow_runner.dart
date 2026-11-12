@@ -205,6 +205,7 @@ class FlowRunner implements StepContext {
     _current = r;
     recorder.step = report.steps.length - 1;
     final sw = Stopwatch()..start();
+    if (depth == 0) NetworkWatch.current?.stepStarted = DateTime.now();
     // ignore: avoid_print
     print('FLOWCHECK ▶ $path ${r.description}');
     try {

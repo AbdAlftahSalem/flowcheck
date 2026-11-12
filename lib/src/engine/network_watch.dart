@@ -44,8 +44,14 @@ class NetworkWatch extends HttpOverrides {
   /// The app's package name, so a request can name the app line that sent it.
   static String? appPackage;
 
+  /// When the current step began (set by the runner), so each request says how
+  /// far into the step it was sent.
+  DateTime stepStarted = DateTime.now();
+
   NetCall _start(String method, Uri url) {
-    final c = NetCall(method.toUpperCase(), url)..caller = _caller();
+    final c = NetCall(method.toUpperCase(), url)
+      ..caller = _caller()
+      ..atMs = DateTime.now().difference(stepStarted).inMilliseconds;
     _log.add(c);
     _inFlight++;
     _lastChange = DateTime.now();
@@ -196,6 +202,9 @@ class NetCall {
   int? status;
   int? ms;
 
+  /// Milliseconds after the step began.
+  int? atMs;
+
   /// The app line that sent it (file:line), when the stack shows one.
   String? caller;
 
@@ -207,5 +216,6 @@ class NetCall {
         if (status != null) 'status': status,
         if (ms != null) 'ms': ms,
         if (caller != null) 'from': caller,
+        if (atMs != null) 'at': atMs,
       };
 }
