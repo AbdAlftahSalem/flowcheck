@@ -1,0 +1,75 @@
+{
+  "name": "camera_and_location",
+  "description": "The camera is allowed, then denied; the location is faked",
+  "device": {
+    "permissions": {
+      "camera": "grant",
+      "location": "grant"
+    },
+    "image": "fixtures/selfie.jpg",
+    "location": {
+      "lat": 31.5017,
+      "lng": 34.4668
+    }
+  },
+  "steps": [
+    {
+      "expect": "My profile",
+      "note": "the profile page opened"
+    },
+    {
+      "tap": "Take photo",
+      "note": "take a photo (camera allowed)"
+    },
+    {
+      "expect": "camera: granted"
+    },
+    {
+      "expect": "Photo saved"
+    },
+    {
+      "screenshot": "photo_set"
+    },
+    {
+      "tap": "Find my location"
+    },
+    {
+      "expect": "31.502, 34.467",
+      "note": "the faked location shows"
+    },
+    {
+      "set_device": {
+        "permissions": {
+          "camera": "deny"
+        }
+      },
+      "note": "now the user says no to the camera"
+    },
+    {
+      "tap": "Take photo",
+      "note": "take a photo again (camera denied)"
+    },
+    {
+      "expect": "camera: denied"
+    },
+    {
+      "expect": "Camera is off. Allow it in settings.",
+      "note": "the app explains what to do"
+    },
+    {
+      "set_device": {
+        "permissions": {
+          "camera": "grant"
+        },
+        "image": "cancel"
+      },
+      "note": "camera allowed, but the user closes it"
+    },
+    {
+      "tap": "Take photo"
+    },
+    {
+      "expect": "No photo taken"
+    }
+  ]
+}

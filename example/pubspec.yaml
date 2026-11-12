@@ -1,0 +1,26 @@
+name: flowcheck_example
+description: "A new Flutter project."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  image_picker: ^1.1.2
+  permission_handler: ^11.3.1
+  geolocator: ^13.0.1
+
+dev_dependencies:
+  integration_test:
+    sdk: flutter
+  flowcheck:
+    path: ../
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
