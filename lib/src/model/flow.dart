@@ -1,0 +1,168 @@
+import '../device/device_settings.dart';
+import 'dart:convert';
+
+import 'step_spec.dart';
+
+/// Screen sizes and text scales a `check` runs the screen at.
+class CheckMatrix {
+  const CheckMatrix({this.sizes = const [], this.textScales = const []});
+
+  /// Logical sizes, e.g. [(360, 640), (430, 932)]. Empty = the current size only.
+  final List<(double, double)> sizes;
+
+  /// Text scale factors, e.g. [1.0, 1.3]. Empty = the current scale only.
+  final List<double> textScales;
+
+  bool get isEmpty => sizes.isEmpty && textScales.isEmpty;
+
+  factory CheckMatrix.parse(Object? v) {
+    if (v is! Map) return const CheckMatrix();
+    return CheckMatrix(
+      sizes: [
+        for (final s in (v['sizes'] as List? ?? const []))
+          if (s is List && s.length == 2) ((s[0] as num).toDouble(), (s[1] as num).toDouble()),
+      ],
+      textScales: [for (final t in (v['text_scales'] as List? ?? const [])) (t as num).toDouble()],
+    );
+  }
+}
+
+/// Settings that apply to the whole flow.
+class FlowSettings {
+  const FlowSettings({
+    this.settleMs = 600,
+    this.timeoutMs = 20000,
+    this.checkEveryStep = true,
+    this.video = true,
+    this.showTaps = true,
+    this.waitForData = true,
+    this.dataTimeoutMs = 15000,
+    this.slowStepMs = 8000,
+    this.device,
+    this.missingPluginIsWarning = false,
+    this.duplicateRequestMin = 2,
+    this.failOn = const {'overflow', 'exception', 'image_error'},
+    this.matrix = const CheckMatrix(),
+    this.exploreDeny = const ['logout', 'log out', 'sign out', 'delete', 'remove', 'تسجيل الخروج', 'خروج', 'حذف', 'إزالة'],
+  });
+
+  /// Time to let animations finish after each action.
+  final int settleMs;
+
+  /// Default time to wait for something to show up.
+  final int timeoutMs;
+
+  /// Run the screen checks after every step (not only on `check`).
+  final bool checkEveryStep;
+
+  /// Record frames for the run video.
+  final bool video;
+
+  /// After every action, wait until API requests finish and loaders are gone.
+  final bool waitForData;
+
+  /// The longest that wait lasts before the step gets a `slow_data` warning.
+  final int dataTimeoutMs;
+
+  /// Show a blue ring on the device screen where each tap lands.
+  final bool showTaps;
+
+  /// A step slower than this gets a `slow_step` warning.
+  final int slowStepMs;
+
+  /// Problem kinds that fail a step; the rest are warnings.
+  final Set<String> failOn;
+
+  /// Default sizes / text scales for every `check` step.
+  final CheckMatrix matrix;
+
+  /// The same GET (path and query) this many times in one step is a `duplicate_request`.
+  final int duplicateRequestMin;
+
+  /// Count a plugin with no implementation on the test device as a warning (off: it is a note).
+  final bool missingPluginIsWarning;
+
+  /// What the fake phone answers: camera, gallery, permissions, location, plugin channels.
+  final DeviceSettings? device;
+
+  /// Words that `explore` never taps.
+  final List<String> exploreDeny;
+
+  factory FlowSettings.parse(Map<String, dynamic> j) => FlowSettings(
+        settleMs: (j['settle_ms'] as num?)?.toInt() ?? 600,
+        timeoutMs: (j['timeout_ms'] as num?)?.toInt() ?? 20000,
+        checkEveryStep: j['check_every_step'] != false,
+        video: j['video'] != false,
+        showTaps: j['show_taps'] != false,
+        waitForData: j['wait_for_data'] != false,
+        dataTimeoutMs: (j['data_timeout_ms'] as num?)?.toInt() ?? 15000,
+        slowStepMs: (j['slow_step_ms'] as num?)?.toInt() ?? 8000,
+        device: DeviceSettings.parse(j['device']),
+        missingPluginIsWarning: j['missing_plugin_is_warning'] == true,
+        duplicateRequestMin: (j['duplicate_request_min'] as num?)?.toInt() ?? 2,
+        failOn: j['fail_on'] is List ? {for (final k in j['fail_on'] as List) k.toString()} : const {'overflow', 'exception', 'image_error'},
+        matrix: CheckMatrix.parse(j['check_matrix']),
+        exploreDeny: j['explore_deny'] is List
+            ? [for (final w in j['explore_deny'] as List) w.toString()]
+            : const ['logout', 'log out', 'sign out', 'delete', 'remove', 'تسجيل الخروج', 'خروج', 'حذف', 'إزالة'],
+      );
+}
+
+/// A whole flow file.
+class UiFlow {
+  UiFlow({required this.name, required this.steps, this.settings = const FlowSettings(), this.vars = const {}, this.description});
+
+  final String name;
+  final String? description;
+  final List<StepSpec> steps;
+  final FlowSettings settings;
+
+  /// Values for ${name} placeholders.
+  final Map<String, String> vars;
+
+  factory UiFlow.parse(String source) => FlowParser.parse(jsonDecode(source) as Map<String, dynamic>);
+}
+
+/// Reads the JSON shape into a [UiFlow]. Every error names the step it is in.
+class FlowParser {
+  static const actions = <String>{
+    'tap', 'double_tap', 'long_press', 'enter_text', 'clear_text', 'expect', 'expect_gone', 'expect_count',
+    'wait', 'wait_until', 'scroll', 'scroll_until', 'swipe', 'drag', 'pull_to_refresh', 'back', 'dismiss_keyboard',
+    'check', 'screenshot', 'explore', 'set_device', 'set', 'repeat', 'if', 'log',
+  };
+
+  static UiFlow parse(Map<String, dynamic> j) {
+    final steps = _steps(j['steps'], 'steps');
+    return UiFlow(
+      name: (j['name'] ?? 'flow').toString(),
+      description: j['description'] as String?,
+      steps: steps,
+      settings: FlowSettings.parse(j),
+      vars: {for (final e in (j['vars'] as Map? ?? const {}).entries) e.key.toString(): e.value.toString()},
+    );
+  }
+
+  static List<StepSpec> _steps(Object? v, String where) {
+    if (v is! List) throw FormatException('$where must be a list of steps');
+    return [for (var i = 0; i < v.length; i++) _step(v[i], '$where[$i]')];
+  }
+
+  static StepSpec _step(Object? v, String where) {
+    if (v is! Map) throw FormatException('$where: a step is an object like {"tap": "Sign in"}');
+    final m = Map<String, dynamic>.from(v);
+    final found = m.keys.where(actions.contains).toList();
+    if (found.isEmpty) throw FormatException('$where: no action in $m (known: ${actions.join(", ")})');
+    if (found.length > 1) throw FormatException('$where: one action per step, found ${found.join(" and ")}');
+    final action = found.single;
+    return StepSpec(
+      action: action,
+      arg: m[action],
+      raw: m,
+      note: m['note'] as String?,
+      timeoutMs: (m['timeout_ms'] as num?)?.toInt() ?? (m['ms'] as num?)?.toInt(),
+      optional: m['optional'] == true,
+      children: m['steps'] != null ? _steps(m['steps'], '$where.steps') : (m['then'] != null ? _steps(m['then'], '$where.then') : const []),
+      elseChildren: m['else'] != null ? _steps(m['else'], '$where.else') : const [],
+    );
+  }
+}
