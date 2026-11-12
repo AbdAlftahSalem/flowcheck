@@ -1,0 +1,53 @@
+{
+  "name": "themes_and_rtl",
+  "description": "The profile page in light, dark, Arabic (RTL) and English, compared with the approved pictures",
+  "baseline": true,
+  "device": {
+    "permissions": {
+      "camera": "grant",
+      "location": "grant"
+    },
+    "image": "fixtures/selfie.jpg",
+    "location": {
+      "lat": 31.5017,
+      "lng": 34.4668
+    }
+  },
+  "steps": [
+    {
+      "expect": "My profile"
+    },
+    {
+      "check": "screen",
+      "themes": [
+        "dark"
+      ],
+      "locales": [
+        "ar",
+        "en"
+      ],
+      "note": "dark mode and right-to-left"
+    },
+    {
+      "tap": "Take photo"
+    },
+    {
+      "expect": "Photo saved"
+    },
+    {
+      "check": "screen",
+      "themes": [
+        "dark"
+      ],
+      "locales": [
+        "ar"
+      ],
+      "sizes": [
+        [
+          360,
+          640
+        ]
+      ]
+    }
+  ]
+}

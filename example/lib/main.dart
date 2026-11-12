@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -17,6 +18,10 @@ class ExampleApp extends StatelessWidget {
         title: 'flowcheck example',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(colorSchemeSeed: const Color(0xFF2FCFCA), useMaterial3: true),
+        darkTheme: ThemeData(colorSchemeSeed: const Color(0xFF2FCFCA), brightness: Brightness.dark, useMaterial3: true),
+        themeMode: ThemeMode.system,
+        supportedLocales: const [Locale('en'), Locale('ar')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: const ProfilePage(),
       );
 }
@@ -60,7 +65,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('My profile')),
+        appBar: AppBar(title: Text(tr(context, 'My profile'))),
         body: ListView(
           padding: const EdgeInsets.all(20),
           children: [
@@ -72,14 +77,28 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
             const SizedBox(height: 16),
-            FilledButton.icon(onPressed: _takePhoto, icon: const Icon(Icons.photo_camera), label: const Text('Take photo')),
+            FilledButton.icon(onPressed: _takePhoto, icon: const Icon(Icons.photo_camera), label: Text(tr(context, 'Take photo'))),
             const SizedBox(height: 8),
-            OutlinedButton.icon(onPressed: _findMe, icon: const Icon(Icons.my_location), label: const Text('Find my location')),
+            OutlinedButton.icon(onPressed: _findMe, icon: const Icon(Icons.my_location), label: Text(tr(context, 'Find my location'))),
             const SizedBox(height: 20),
-            ListTile(leading: const Icon(Icons.verified_user), title: const Text('Camera'), trailing: Text('camera: $_camera')),
-            ListTile(leading: const Icon(Icons.place), title: const Text('Location'), trailing: Text(_location)),
+            ListTile(leading: const Icon(Icons.verified_user), title: Text(tr(context, 'Camera')), trailing: Text('camera: $_camera')),
+            ListTile(leading: const Icon(Icons.place), title: Text(tr(context, 'Location')), trailing: Text(_location)),
             if (_note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_note, textAlign: TextAlign.center)),
           ],
         ),
       );
+}
+
+/// The few words the example shows, in English and Arabic (an RTL language,
+/// so `"locales": ["ar"]` in a flow mirrors the whole page).
+String tr(BuildContext context, String en) {
+  if (Localizations.localeOf(context).languageCode != 'ar') return en;
+  const ar = {
+    'My profile': 'ملفي الشخصي',
+    'Take photo': 'التقط صورة',
+    'Find my location': 'حدد موقعي',
+    'Camera': 'الكاميرا',
+    'Location': 'الموقع',
+  };
+  return ar[en] ?? en;
 }
