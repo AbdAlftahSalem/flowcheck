@@ -293,3 +293,46 @@ No system dialog ever opens during a run. The flow says what the phone answers:
 The `example/` app is a profile page with a camera button and a location button; `example/flowcheck/camera_and_location.json` runs all three cases on it.
 
 Tested: Linux desktop. Android/iOS use the same plugin interfaces but have not been run yet. A fake microphone recording is not there yet (the microphone *permission* is).
+
+
+## Dark mode and right-to-left
+
+Look at the same screen in dark mode and in another language in one step:
+
+```json
+{"check": "screen", "themes": ["dark"], "locales": ["ar", "en"]}
+```
+
+`themes` sets the phone's brightness; the app must use `themeMode: ThemeMode.system`
+(when the screen does not change in dark mode, the step says so). `locales` sets the
+phone's language; an RTL language such as Arabic mirrors the whole layout, so mirrored
+overflows and arrows that point the wrong way show up. Each variant has its own
+screenshot in the report.
+
+## Compare with approved screenshots
+
+```json
+{"name": "profile", "baseline": true, "steps": [ ... ]}
+```
+
+The first run saves every step's screenshot in `flowcheck/baseline/<flow>/`. Every
+later run compares pixel by pixel: when more than `visual_threshold` percent (0.5 by
+default) of the screen changed, the step gets a `visual_change` warning with the
+percent and a picture of the changed pixels in red. Small differences in font
+smoothing are ignored. Accept the new look with:
+
+```
+dart run flowcheck run flowcheck/profile.json -d linux --update-baseline
+```
+
+Commit the baseline folder so the whole team compares against the same pictures.
+Desktop runs only (a phone has no project folder).
+
+## Tests of flowcheck itself
+
+```
+flutter test
+```
+
+runs the package's own tests: the flow parser, variables, targets, step results and
+the screenshot comparison.

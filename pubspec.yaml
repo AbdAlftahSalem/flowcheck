@@ -1,6 +1,6 @@
 name: flowcheck
 description: Describe a user flow in a JSON file, and flowcheck drives the real app through it (tap, type, expect) and checks every screen for overflow, clipped text and broken images. One command, a report with a screenshot per step.
-version: 0.2.0
+version: 0.3.0
 publish_to: none
 
 environment:
