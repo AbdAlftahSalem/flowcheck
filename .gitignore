@@ -1,0 +1,10 @@
+.dart_tool/
+build/
+pubspec.lock
+
+example/build/
+example/.dart_tool/
+example/pubspec.lock
+example/integration_test/flowcheck_generated_test.dart
+example/test_driver/
+flowcheck_report/
