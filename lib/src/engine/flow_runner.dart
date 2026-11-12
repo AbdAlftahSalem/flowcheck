@@ -117,6 +117,37 @@ class FlowRunner implements StepContext {
     }
   }
 
+
+  /// Moves the requests seen since the last call onto [r], and flags API errors
+  /// and the same GET sent twice. Explore calls it after each button, so two
+  /// screens opened one after the other are not counted as one duplicate.
+  @override
+  void collectNetwork(StepResult r) {
+    for (final c in NetworkWatch.current?.takeLog() ?? const <NetCall>[]) {
+      r.network.add(c.toJson());
+      final st = c.status;
+      if (st != null && st >= 400) {
+        r.problems.add(Problem('api_error', '${c.method} ${c.url.path} answered $st'));
+      }
+    }
+    // The same GET sent 3+ times in one step is usually a widget re-fetching on rebuild.
+    final gets = <String, int>{};
+    final from = <String, Set<String>>{};
+    for (final n in r.network) {
+      if (n['method'] != 'GET') continue;
+      // Same path AND same query: a paged or filtered list is a different request.
+      final key = '${n['path']}${n['query'] ?? ''}';
+      gets.update(key, (v) => v + 1, ifAbsent: () => 1);
+      if (n['from'] != null) (from[key] ??= {}).add('${n['from']}');
+    }
+    gets.forEach((key, n) {
+      if (n < settings.duplicateRequestMin) return;
+      final callers = from[key];
+      r.problems.add(Problem('duplicate_request',
+          'GET $key sent $n times in one step${callers == null || callers.isEmpty ? '' : ' (from ${callers.join(', ')})'}'));
+    });
+  }
+
   @override
   void markTouch(Offset p) {
     recorder.markTap(p);
@@ -236,29 +267,7 @@ class FlowRunner implements StepContext {
       if (!r.device.contains(n)) r.device.add(n);
     }
     // Requests made during this step (nested steps take their own first).
-    for (final c in NetworkWatch.current?.takeLog() ?? const <NetCall>[]) {
-      r.network.add(c.toJson());
-      final st = c.status;
-      if (st != null && st >= 400) {
-        r.problems.add(Problem('api_error', '${c.method} ${c.url.path} answered $st'));
-      }
-    }
-    // The same GET sent 3+ times in one step is usually a widget re-fetching on rebuild.
-    final gets = <String, int>{};
-    final from = <String, Set<String>>{};
-    for (final n in r.network) {
-      if (n['method'] != 'GET') continue;
-      // Same path AND same query: a paged or filtered list is a different request.
-      final key = '${n['path']}${n['query'] ?? ''}';
-      gets.update(key, (v) => v + 1, ifAbsent: () => 1);
-      if (n['from'] != null) (from[key] ??= {}).add('${n['from']}');
-    }
-    gets.forEach((key, n) {
-      if (n < settings.duplicateRequestMin) return;
-      final callers = from[key];
-      r.problems.add(Problem('duplicate_request',
-          'GET $key sent $n times in one step${callers == null || callers.isEmpty ? '' : ' (from ${callers.join(', ')})'}'));
-    });
+    collectNetwork(r);
     if (r.ms > settings.slowStepMs && spec.action != 'wait' && !action.managesScreen) {
       r.problems.add(Problem('slow_step', 'took ${(r.ms / 1000).toStringAsFixed(1)}s'));
     }

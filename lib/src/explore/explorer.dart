@@ -34,7 +34,8 @@ class ExploreAction extends FlowAction {
   Future<void> run(StepContext ctx, StepSpec s) async {
     final max = (s.field<num>('max') ?? 25).toInt();
     final deny = [...ctx.settings.exploreDeny, ...?(s.field<List>('deny'))?.map((e) => e.toString())].map((e) => e.toLowerCase()).toList();
-    final base = _signature(ctx.tester);
+    var base = _signature(ctx.tester);
+    final startRoute = _topRoute(ctx.tester);
     final candidates = _candidates(ctx.tester, deny, includeTabs: s.field<bool>('include_tabs') == true).take(max).toList();
     ctx.current.screenshot = await ctx.recorder.capture();
     if (candidates.isEmpty) throw Exception('no buttons found on this screen');
@@ -49,6 +50,7 @@ class ExploreAction extends FlowAction {
         r.problems.addAll(ctx.errors.drain());
         r.problems.addAll(ctx.scanNow());
         r.screenshot = await ctx.recorder.capture();
+        ctx.collectNetwork(r);
         // Return to where we started: back up to 3 times (a dialog, a sheet, a page),
         // and only while there is something to pop, so the app is never closed.
         for (var i = 0; i < 3 && SafeBack.canGoBack(ctx.tester) && _signature(ctx.tester) != base; i++) {
@@ -63,6 +65,15 @@ class ExploreAction extends FlowAction {
             await ctx.tapAt(ctx.tester.getCenter(f));
             await ctx.settle(ctx.settings.settleMs + 300);
           } catch (_) {}
+        }
+        // Same page, only its content changed (a filter chip, a toggle, an
+        // expanded card): nothing to come back from. Explore goes on from here.
+        if (_signature(ctx.tester) != base &&
+            identical(_topRoute(ctx.tester), startRoute) &&
+            !_dialogOpen(ctx.tester) &&
+            _overlap(base, _signature(ctx.tester)) >= 0.6) {
+          r.device.add('changed this page in place (a filter or toggle); explore carried on');
+          base = _signature(ctx.tester);
         }
         if (_signature(ctx.tester) != base) {
           lost = true;
@@ -87,6 +98,29 @@ class ExploreAction extends FlowAction {
   }
 
   /// What is on screen, as one string: the visible texts in order.
+  /// The page on top (the route of the front-most Scaffold), compared by identity.
+  static Route<dynamic>? _topRoute(WidgetTester t) {
+    final scaffolds = find.byType(Scaffold).hitTestable().evaluate();
+    if (scaffolds.isEmpty) return null;
+    return ModalRoute.of(scaffolds.last);
+  }
+
+  static bool _dialogOpen(WidgetTester t) {
+    for (final e in find.byType(Scaffold, skipOffstage: false).evaluate()) {
+      if (ModalRoute.of(e) is PopupRoute) return true;
+    }
+    return find.byWidgetPredicate((w) => w is Dialog || w is AlertDialog || w is BottomSheet).hitTestable().evaluate().isNotEmpty;
+  }
+
+  /// Share of the starting screen's texts still on screen (1 = all of them).
+  /// A filter keeps the header, the chips and the tabs; a tab switch keeps almost nothing.
+  static double _overlap(String a, String b) {
+    final x = a.split('|').toSet();
+    if (x.isEmpty) return 0;
+    final y = b.split('|').toSet();
+    return x.intersection(y).length / x.length;
+  }
+
   static String _signature(WidgetTester t) {
     final texts = <String>[];
     for (final e in find.byType(Text).hitTestable().evaluate()) {

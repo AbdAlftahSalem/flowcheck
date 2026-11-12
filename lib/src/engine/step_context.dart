@@ -41,6 +41,9 @@ abstract class StepContext {
   /// Waits until no API request is open and no loader is on screen.
   Future<void> waitForData({int timeoutMs});
 
+  /// Moves the requests seen so far onto [r] and checks them.
+  void collectNetwork(StepResult r);
+
   /// Shows the ring at a point (live and in the video) without tapping.
   void markTouch(Offset p);
 
