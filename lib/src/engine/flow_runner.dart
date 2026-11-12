@@ -1,10 +1,12 @@
-import 'dart:io' show Platform;
+import 'dart:io' show Directory, Platform;
 
 import 'package:flutter/material.dart' show ProgressIndicator;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../actions/registry.dart';
 import '../capture/frame_recorder.dart';
+import '../capture/baseline.dart';
 import '../capture/tap_overlay.dart';
 import '../checks/error_collector.dart';
 import '../checks/problem.dart';
@@ -271,17 +273,44 @@ class FlowRunner implements StepContext {
     if (r.ms > settings.slowStepMs && spec.action != 'wait' && !action.managesScreen) {
       r.problems.add(Problem('slow_step', 'took ${(r.ms / 1000).toStringAsFixed(1)}s'));
     }
+    r.screenshot ??= await recorder.capture();
+    await _compareWithBaseline(r);
     dedupe(r);
     for (final p in r.problems) {
       p.fails = settings.failOn.contains(p.kind);
     }
-    r.screenshot ??= await recorder.capture();
     r.settle();
     final icon = {'pass': '✅', 'warn': '⚠️', 'fail': '❌', 'skip': '⏭️'}[r.status];
     // ignore: avoid_print
     print('FLOWCHECK $icon $path ${r.description}${r.error != null ? ' — ${r.error}' : ''}'
         '${r.problems.isEmpty ? '' : ' — ${r.problems.map((p) => '${p.kind}: ${p.message}${p.variant != null ? ' @${p.variant}' : ''}').join(' | ')}'}');
     return r.status != 'fail';
+  }
+
+  Baseline? _baseline;
+
+  /// Compares the step's picture with the approved one (see [Baseline]).
+  Future<void> _compareWithBaseline(StepResult r) async {
+    final dir = settings.baseline;
+    final png = r.screenshot;
+    if (dir == null || png == null || r.depth > 0 || kIsWeb) return;
+    if (!Directory.current.existsSync() || Platform.isAndroid || Platform.isIOS) return;
+    _baseline ??= Baseline('$dir/${flow.name}',
+        update: settings.updateBaseline || const bool.fromEnvironment('FLOWCHECK_UPDATE_BASELINE'),
+        threshold: settings.visualThreshold);
+    final b = _baseline!;
+    final res = await b.compare(Baseline.keyFor(r.path, r.description), png);
+    if (res == null) {
+      r.device.add(b.update ? 'baseline picture updated' : 'baseline picture saved (first run)');
+      return;
+    }
+    r.visualChange = res.percentChanged;
+    if (res.diffPng != null) r.variants['changes vs baseline'] = res.diffPng!;
+    if (res.sizeChanged != null) {
+      r.problems.add(Problem('visual_change', 'screen size changed from the baseline (${res.sizeChanged})'));
+    } else if (res.percentChanged > b.threshold) {
+      r.problems.add(Problem('visual_change', '${res.percentChanged}% of the screen changed since the baseline'));
+    }
   }
 
   /// The same error thrown several times in one step is reported once, with a count.

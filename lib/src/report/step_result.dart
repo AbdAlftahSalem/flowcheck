@@ -28,6 +28,9 @@ class StepResult {
   /// What the app asked the fake phone for: "image from camera", "permission asked: camera → granted".
   final List<String> device = [];
 
+  /// Percent of the screen that changed since the baseline picture (null: not compared).
+  double? visualChange;
+
   /// How long the step waited for data after its action.
   int waitedForDataMs = 0;
 
@@ -55,6 +58,7 @@ class StepResult {
         'screenshot': screenshot != null,
         'variants': variants.keys.toList(),
         if (network.isNotEmpty) 'network': network,
+        if (visualChange != null) 'visual_change_pct': visualChange,
         if (device.isNotEmpty) 'device': device,
         if (waitedForDataMs > 0) 'waited_for_data_ms': waitedForDataMs,
       };

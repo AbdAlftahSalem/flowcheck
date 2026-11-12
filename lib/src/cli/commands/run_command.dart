@@ -22,6 +22,7 @@ class RunCommand implements CliCommand {
   --dart-define K=V     passed to the app (repeatable)
   --no-video            do not record the run video
   --keep-frames         keep the video's frames next to run.mp4
+  --update-baseline     save this run's screenshots as the approved ones
   --open                open the report when done''';
 
   static const _desktop = {'linux', 'windows', 'macos'};
@@ -29,7 +30,7 @@ class RunCommand implements CliCommand {
   @override
   Future<int> run(List<String> raw) async {
     final a = Args(raw,
-        flags: {'no-video', 'keep-frames', 'open', 'help'},
+        flags: {'no-video', 'keep-frames', 'open', 'help', 'update-baseline'},
         options: {'device', 'out', 'dart-define'},
         short: {'-d': 'device', '-h': 'help'});
     if (a.flag('help')) {
@@ -67,7 +68,11 @@ class RunCommand implements CliCommand {
     final out = Directory(a.option('out') ?? 'flowcheck_report')..createSync(recursive: true);
     final outAbs = out.absolute.path;
     Generator.writeTest(project.name, sources);
-    final defines = ['FLOWCHECK_OUT=$outAbs', ...a.all('dart-define')];
+    final defines = [
+      'FLOWCHECK_OUT=$outAbs',
+      if (a.flag('update-baseline')) 'FLOWCHECK_UPDATE_BASELINE=true',
+      ...a.all('dart-define'),
+    ];
     final List<String> cmd;
     if (onDesktop) {
       cmd = ['test', Generator.testPath, '-d', device, for (final d in defines) '--dart-define=$d'];
