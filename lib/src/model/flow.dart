@@ -61,6 +61,8 @@ class FlowSettings {
     this.failOn = const {'overflow', 'exception', 'image_error'},
     this.matrix = const CheckMatrix(),
     this.loaderTypes = const <String>{},
+    this.tappableTypes = const <String>{},
+    this.pageTypes = const <String>{},
     this.exploreDeny = const ['logout', 'log out', 'sign out', 'delete', 'remove', 'تسجيل الخروج', 'خروج', 'حذف', 'إزالة'],
   });
 
@@ -116,6 +118,13 @@ class FlowSettings {
   /// on top of the Material and Cupertino spinners flowcheck already knows.
   final Set<String> loaderTypes;
 
+  /// Widget type names `explore` treats as buttons, for custom tappables it cannot recognise
+  /// (built in: InkWell, GestureDetector, Material and Cupertino buttons, ListTile, FAB).
+  final Set<String> tappableTypes;
+
+  /// Widget type names that count as a page for `explore`, on top of Scaffold and CupertinoPageScaffold.
+  final Set<String> pageTypes;
+
   /// Words that `explore` never taps.
   final List<String> exploreDeny;
 
@@ -137,6 +146,8 @@ class FlowSettings {
         failOn: j['fail_on'] is List ? {for (final k in j['fail_on'] as List) k.toString()} : const {'overflow', 'exception', 'image_error'},
         matrix: CheckMatrix.parse(j['check_matrix']),
         loaderTypes: j['loader_types'] is List ? {for (final t in j['loader_types'] as List) t.toString()} : const <String>{},
+        tappableTypes: j['tappable_types'] is List ? {for (final t in j['tappable_types'] as List) t.toString()} : const <String>{},
+        pageTypes: j['page_types'] is List ? {for (final t in j['page_types'] as List) t.toString()} : const <String>{},
         exploreDeny: j['explore_deny'] is List
             ? [for (final w in j['explore_deny'] as List) w.toString()]
             : const ['logout', 'log out', 'sign out', 'delete', 'remove', 'تسجيل الخروج', 'خروج', 'حذف', 'إزالة'],

@@ -96,6 +96,8 @@ class SchemaCommand implements CliCommand {
         'check_every_step': {'type': 'boolean'},
         'video': {'type': 'boolean'},
         'loader_types': {'type': 'array', 'items': {'type': 'string'}, 'description': 'widget types of your own loaders (e.g. ["SkeletonList"]) that wait_for_data and wait_until idle should wait for'},
+        'tappable_types': {'type': 'array', 'items': {'type': 'string'}, 'description': 'widget types explore should treat as buttons (your own tappable widgets)'},
+        'page_types': {'type': 'array', 'items': {'type': 'string'}, 'description': 'widget types that mark a page for explore, besides Scaffold and CupertinoPageScaffold'},
         'wait_for_data': {'type': 'boolean', 'description': 'after every action wait for API requests and loaders (default true)'},
         'data_timeout_ms': {'type': 'integer'},
         'device': {

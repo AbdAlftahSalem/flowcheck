@@ -11,4 +11,11 @@ void main() {
     final flow = UiFlow.parse('{"name": "a", "loader_types": ["SkeletonList", "Shimmer"], "steps": [{"wait": 10}]}');
     expect(flow.settings.loaderTypes, {'SkeletonList', 'Shimmer'});
   });
+
+  test('tappable_types and page_types are read from the flow', () {
+    final flow = UiFlow.parse('{"name": "a", "tappable_types": ["MyButton"], "page_types": ["MyPage"], "steps": [{"wait": 10}]}');
+    expect(flow.settings.tappableTypes, {'MyButton'});
+    expect(flow.settings.pageTypes, {'MyPage'});
+    expect(UiFlow.parse('{"name": "a", "steps": [{"wait": 10}]}').settings.tappableTypes, isEmpty);
+  });
 }

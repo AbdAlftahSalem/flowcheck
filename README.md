@@ -165,6 +165,8 @@ The same screen is re-laid-out at each size and font scale, without restarting t
 | `fail_on` | overflow, exception, image_error | problem kinds that fail a step |
 | `check_matrix` | none | default sizes / text scales for every `check` |
 | `loader_types` | none | widget type names of your own loaders (`["SkeletonList"]`, a shimmer, a custom spinner). Material and Cupertino spinners are always known |
+| `tappable_types` | none | widget type names `explore` treats as buttons, for your own tappable widgets (built in: `InkWell`, `GestureDetector`, Material/Cupertino buttons, `ListTile`, FAB) |
+| `page_types` | none | widget type names that mark a page for `explore`, besides `Scaffold` and `CupertinoPageScaffold` |
 | `explore_deny` | logout, delete, حذف… | words `explore` never taps |
 
 ---
