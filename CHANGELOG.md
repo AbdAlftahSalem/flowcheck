@@ -3,6 +3,7 @@
 - Works with Cupertino apps: startup no longer waits 60 s for a Material `Scaffold`, `CupertinoActivityIndicator` counts as a loader, `CupertinoTextField` is found by its placeholder.
 - New flow setting `loader_types` for the app's own loaders (skeletons, shimmers, custom spinners).
 - New `run` options `--entry <file>` (another entry file such as `lib/main_dev.dart`) and `--flavor <name>`.
+- `explore` can be taught your own widgets: flow settings `tappable_types` (custom buttons) and `page_types` (custom page widgets); a `CupertinoPageScaffold` counts as a page.
 - Docs: no state-management coupling, snackbars and toasts are matched by text, install under `dev_dependencies`, mobile-first.
 - `init` sample flow no longer expects a Material `SnackBar`.
 

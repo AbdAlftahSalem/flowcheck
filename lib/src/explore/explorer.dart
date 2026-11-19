@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageScaffold;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -35,8 +36,8 @@ class ExploreAction extends FlowAction {
     final max = (s.field<num>('max') ?? 25).toInt();
     final deny = [...ctx.settings.exploreDeny, ...?(s.field<List>('deny'))?.map((e) => e.toString())].map((e) => e.toLowerCase()).toList();
     var base = _signature(ctx.tester);
-    final startRoute = _topRoute(ctx.tester);
-    final candidates = _candidates(ctx.tester, deny, includeTabs: s.field<bool>('include_tabs') == true).take(max).toList();
+    final startRoute = _topRoute(ctx.tester, ctx.settings.pageTypes);
+    final candidates = _candidates(ctx.tester, deny, includeTabs: s.field<bool>('include_tabs') == true, tappableTypes: ctx.settings.tappableTypes).take(max).toList();
     ctx.current.screenshot = await ctx.recorder.capture();
     if (candidates.isEmpty) throw Exception('no buttons found on this screen');
     var lost = false;
@@ -69,8 +70,8 @@ class ExploreAction extends FlowAction {
         // Same page, only its content changed (a filter chip, a toggle, an
         // expanded card): nothing to come back from. Explore goes on from here.
         if (_signature(ctx.tester) != base &&
-            identical(_topRoute(ctx.tester), startRoute) &&
-            !_dialogOpen(ctx.tester) &&
+            identical(_topRoute(ctx.tester, ctx.settings.pageTypes), startRoute) &&
+            !_dialogOpen(ctx.tester, ctx.settings.pageTypes) &&
             _overlap(base, _signature(ctx.tester)) >= 0.6) {
           r.device.add('changed this page in place (a filter or toggle); explore carried on');
           base = _signature(ctx.tester);
@@ -99,14 +100,17 @@ class ExploreAction extends FlowAction {
 
   /// What is on screen, as one string: the visible texts in order.
   /// The page on top (the route of the front-most Scaffold), compared by identity.
-  static Route<dynamic>? _topRoute(WidgetTester t) {
-    final scaffolds = find.byType(Scaffold).hitTestable().evaluate();
-    if (scaffolds.isEmpty) return null;
-    return ModalRoute.of(scaffolds.last);
+  /// A page is a Material or Cupertino scaffold, or a widget type named in the flow setting `page_types`.
+  static bool _isPage(Widget w, Set<String> pageTypes) => w is Scaffold || w is CupertinoPageScaffold || pageTypes.contains(w.runtimeType.toString());
+
+  static Route<dynamic>? _topRoute(WidgetTester t, Set<String> pageTypes) {
+    final pages = find.byWidgetPredicate((w) => _isPage(w, pageTypes)).hitTestable().evaluate();
+    if (pages.isEmpty) return null;
+    return ModalRoute.of(pages.last);
   }
 
-  static bool _dialogOpen(WidgetTester t) {
-    for (final e in find.byType(Scaffold, skipOffstage: false).evaluate()) {
+  static bool _dialogOpen(WidgetTester t, Set<String> pageTypes) {
+    for (final e in find.byWidgetPredicate((w) => _isPage(w, pageTypes), skipOffstage: false).evaluate()) {
       if (ModalRoute.of(e) is PopupRoute) return true;
     }
     return find.byWidgetPredicate((w) => w is Dialog || w is AlertDialog || w is BottomSheet).hitTestable().evaluate().isNotEmpty;
@@ -131,8 +135,9 @@ class ExploreAction extends FlowAction {
     return texts.join('|');
   }
 
-  static List<_Candidate> _candidates(WidgetTester t, List<String> deny, {bool includeTabs = false}) {
+  static List<_Candidate> _candidates(WidgetTester t, List<String> deny, {bool includeTabs = false, Set<String> tappableTypes = const {}}) {
     bool tappable(Widget w) =>
+        tappableTypes.contains(w.runtimeType.toString()) ||
         (w is InkWell && w.onTap != null) ||
         (w is GestureDetector && w.onTap != null) ||
         (w is ButtonStyleButton && w.onPressed != null) ||
