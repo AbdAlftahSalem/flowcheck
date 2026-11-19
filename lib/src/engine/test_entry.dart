@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+import '../device/device_sim.dart';
 import '../model/flow.dart';
 import '../report/flow_report.dart';
 import '../report/report_bundle.dart';
@@ -34,6 +35,9 @@ void flowcheckTests({required FutureOr<void> Function() appMain, required List<S
         started = true;
         // Before the app runs, so every HttpClient it creates is watched.
         NetworkWatch.install();
+        // The fake phone is ready before main() too, so plugins the app uses while starting
+        // (secure storage, path_provider, preferences...) answer what the flow's "device" says.
+        await DeviceSim(tester, flow.settings.device).install();
         await appMain();
         final begin = DateTime.now();
         final end = begin.add(startup);
