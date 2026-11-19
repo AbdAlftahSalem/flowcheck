@@ -1,7 +1,14 @@
 name: flowcheck
-description: Describe a user flow in a JSON file, and flowcheck drives the real app through it (tap, type, expect) and checks every screen for overflow, clipped text and broken images. One command, a report with a screenshot per step.
+description: Describe a user flow in JSON and flowcheck drives the real Flutter app through it (tap, type, expect), checks every screen, and writes a report with screenshots.
 version: 0.3.0
-publish_to: none
+homepage: https://github.com/AbdAlftahSalem/flowcheck
+repository: https://github.com/AbdAlftahSalem/flowcheck
+issue_tracker: https://github.com/AbdAlftahSalem/flowcheck/issues
+topics:
+  - testing
+  - integration-test
+  - ui-testing
+  - automation
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
