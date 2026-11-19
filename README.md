@@ -76,7 +76,7 @@ flowcheck calls your `lib/main.dart`'s `main()` to start the app, exactly like a
     { "enter_text": "Email", "value": "${email}" },
     { "enter_text": "Password", "value": "${env.APP_PASSWORD}" },
     { "tap": "Sign in" },
-    { "expect": { "type": "SnackBar" }, "note": "a success message shows" },
+    { "expect": { "text_contains": "Welcome" }, "note": "a success message shows (match snackbars and toasts by their text)" },
     { "expect": "Home", "timeout_ms": 30000 },
     { "expect_count": { "type": "BottomNavigationBarItem" }, "count": 4 },
     { "check": "screen", "sizes": [[360, 640], [430, 932]], "text_scales": [1.3] },
@@ -164,6 +164,7 @@ The same screen is re-laid-out at each size and font scale, without restarting t
 | `slow_step_ms` | 8000 | slower steps get a `slow_step` warning |
 | `fail_on` | overflow, exception, image_error | problem kinds that fail a step |
 | `check_matrix` | none | default sizes / text scales for every `check` |
+| `loader_types` | none | widget type names of your own loaders (`["SkeletonList"]`, a shimmer, a custom spinner). Material and Cupertino spinners are always known |
 | `explore_deny` | logout, delete, حذف… | words `explore` never taps |
 
 ---
@@ -178,7 +179,7 @@ dart run flowcheck validate flowcheck/*.json   # check files without running
 dart run flowcheck schema                      # print the JSON schema
 ```
 
-Options: `-d <device>`, `--out <dir>`, `--dart-define K=V`, `--no-video`, `--keep-frames`, `--open`.
+Options: `-d <device>`, `--entry <file>` (the file whose `main()` starts the app, default `lib/main.dart`, e.g. `lib/main_dev.dart`), `--flavor <name>`, `--out <dir>`, `--dart-define K=V`, `--no-video`, `--keep-frames`, `--open`.
 
 Exit code is 0 when every step passed, so it drops straight into CI.
 
@@ -236,6 +237,11 @@ Adding a check: a class extending `ScreenCheck` in `checks/`, listed in `ScreenS
 
 ## Notes
 
+- **Works with any state management.** flowcheck starts your app through its own `main()` and drives it through the widget tree and the `Navigator`. It does not import or know GetX, Bloc, Riverpod, Provider or anything else.
+- **Material and Cupertino apps both work.** Spinners (`CircularProgressIndicator`, `CupertinoActivityIndicator`) are recognised as loaders; add your own with `loader_types`. Text fields are found by label or hint (`TextField`) or placeholder (`CupertinoTextField`).
+- **Snackbars and toasts: match them by text** (`{"expect": {"text_contains": "Saved"}}`). Libraries such as GetX, fluttertoast or other overlay packages do not show a `SnackBar` widget, so `{"type": "SnackBar"}` only works for the Material `ScaffoldMessenger`.
+- **Install it under `dev_dependencies` only**, with `integration_test`. flowcheck needs `flutter_test`, which is why it is not for app dependencies.
+- **Mobile first.** Android emulator/phone and iPhone simulator run through `flutter drive`. Web is not supported (the package uses `dart:io`).
 - Your app's `main()` must start the app (it usually does). Services that need a real phone (push, camera) behave as they do in any integration test.
 - On a phone the report travels back through the test driver; on desktop it is written directly.
 - Real backend: flowcheck taps for real. Point it at a test server and a test account.

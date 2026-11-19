@@ -1,3 +1,11 @@
+## Unreleased
+
+- Works with Cupertino apps: startup no longer waits 60 s for a Material `Scaffold`, `CupertinoActivityIndicator` counts as a loader, `CupertinoTextField` is found by its placeholder.
+- New flow setting `loader_types` for the app's own loaders (skeletons, shimmers, custom spinners).
+- New `run` options `--entry <file>` (another entry file such as `lib/main_dev.dart`) and `--flavor <name>`.
+- Docs: no state-management coupling, snackbars and toasts are matched by text, install under `dev_dependencies`, mobile-first.
+- `init` sample flow no longer expects a Material `SnackBar`.
+
 ## 0.3.0
 
 - Dark mode and locale (RTL) variants in `check`: `"themes": ["dark"]`, `"locales": ["ar"]`.
