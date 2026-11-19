@@ -294,7 +294,7 @@ No system dialog ever opens during a run. The flow says what the phone answers:
 | `permissions` | `"grant"`, `"deny"`, `"deny_forever"` for all, or per permission (`camera`, `microphone`, `location`, `photos`, `notification`, `storage`, …) — answers permission_handler and geolocator |
 | `image` | the file the camera and the gallery return (image_picker), or `"cancel"` for a user who backs out. The file is packed into the flow, so a phone run has it too |
 | `location` | the position geolocator returns |
-| `channels` | any other plugin: `{"channel.name": {"method": value}}` |
+| `channels` | any other plugin: `{"channel.name": {"method": value}}`. Active before your `main()` runs, so plugins used at startup (secure storage, path_provider) can be faked too |
 
 `{"set_device": {...}}` changes any of it from that step on. Each step in the report lists what the app asked the phone for (`permission asked: camera → denied`, `image from camera`, `location read: …`).
 

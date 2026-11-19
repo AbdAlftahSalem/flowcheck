@@ -4,6 +4,7 @@
 - New flow setting `loader_types` for the app's own loaders (skeletons, shimmers, custom spinners).
 - New `run` options `--entry <file>` (another entry file such as `lib/main_dev.dart`) and `--flavor <name>`.
 - `explore` can be taught your own widgets: flow settings `tappable_types` (custom buttons) and `page_types` (custom page widgets); a `CupertinoPageScaffold` counts as a page.
+- The fake device (`device`: permissions, channels, camera, location) is installed before the app's `main()` runs, so plugins used at startup are faked as well (before, only from the first step).
 - Docs: no state-management coupling, snackbars and toasts are matched by text, install under `dev_dependencies`, mobile-first.
 - `init` sample flow no longer expects a Material `SnackBar`.
 
