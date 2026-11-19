@@ -60,6 +60,7 @@ class FlowSettings {
     this.visualThreshold = 0.5,
     this.failOn = const {'overflow', 'exception', 'image_error'},
     this.matrix = const CheckMatrix(),
+    this.loaderTypes = const <String>{},
     this.exploreDeny = const ['logout', 'log out', 'sign out', 'delete', 'remove', 'تسجيل الخروج', 'خروج', 'حذف', 'إزالة'],
   });
 
@@ -111,6 +112,10 @@ class FlowSettings {
   /// What the fake phone answers: camera, gallery, permissions, location, plugin channels.
   final DeviceSettings? device;
 
+  /// Widget type names of the app's own loaders (skeleton, shimmer, custom spinner),
+  /// on top of the Material and Cupertino spinners flowcheck already knows.
+  final Set<String> loaderTypes;
+
   /// Words that `explore` never taps.
   final List<String> exploreDeny;
 
@@ -131,6 +136,7 @@ class FlowSettings {
         visualThreshold: (j['visual_threshold'] as num?)?.toDouble() ?? 0.5,
         failOn: j['fail_on'] is List ? {for (final k in j['fail_on'] as List) k.toString()} : const {'overflow', 'exception', 'image_error'},
         matrix: CheckMatrix.parse(j['check_matrix']),
+        loaderTypes: j['loader_types'] is List ? {for (final t in j['loader_types'] as List) t.toString()} : const <String>{},
         exploreDeny: j['explore_deny'] is List
             ? [for (final w in j['explore_deny'] as List) w.toString()]
             : const ['logout', 'log out', 'sign out', 'delete', 'remove', 'تسجيل الخروج', 'خروج', 'حذف', 'إزالة'],
