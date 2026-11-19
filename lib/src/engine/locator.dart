@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoTextField;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -104,6 +105,7 @@ class Locator {
       }
       if (t.type != null) return finder(t);
       final byDecoration = find.byWidgetPredicate((w) {
+        if (w is CupertinoTextField) return matches(w.placeholder);
         if (w is! TextField) return false;
         final d = w.decoration;
         return matches(d?.hintText) || matches(d?.labelText) || (d?.label is Text && matches((d!.label as Text).data));
@@ -111,7 +113,7 @@ class Locator {
       if (byDecoration.evaluate().isNotEmpty) return byDecoration;
       var label = finder(t);
       if (label.evaluate().isEmpty && want != null) label = find.textContaining(want, findRichText: true);
-      final fields = find.byType(TextField);
+      final fields = find.byWidgetPredicate((w) => w is TextField || w is CupertinoTextField);
       if (label.evaluate().isEmpty || fields.evaluate().isEmpty) return find.byWidgetPredicate((_) => false);
       final lp = tester.getTopLeft(label.first);
       Element? best;
