@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/cupertino.dart' show CupertinoPageScaffold;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -34,10 +35,14 @@ void flowcheckTests({required FutureOr<void> Function() appMain, required List<S
         // Before the app runs, so every HttpClient it creates is watched.
         NetworkWatch.install();
         await appMain();
-        final end = DateTime.now().add(startup);
+        final begin = DateTime.now();
+        final end = begin.add(startup);
         while (DateTime.now().isBefore(end)) {
           await tester.pump(const Duration(milliseconds: 200));
-          if (find.byType(Scaffold).evaluate().isNotEmpty) break;
+          // The first screen is up: a Material or Cupertino page, or (apps with their own
+          // page widgets) any app widget that has been on screen for a few seconds.
+          if (find.byType(Scaffold).evaluate().isNotEmpty || find.byType(CupertinoPageScaffold).evaluate().isNotEmpty) break;
+          if (find.byType(WidgetsApp).evaluate().isNotEmpty && DateTime.now().difference(begin) > const Duration(seconds: 3)) break;
         }
       }
       final runner = FlowRunner(tester, flow);
