@@ -31,6 +31,13 @@ void flowcheckTests({required FutureOr<void> Function() appMain, required List<S
   for (final src in flows) {
     final flow = UiFlow.parse(src);
     testWidgets('flowcheck: ${flow.name}', (tester) async {
+      final win = flow.settings.window;
+      if (win != null) {
+        // A phone-sized window for hosts that have none (headless runs, desktop).
+        final dpr = flow.settings.windowDpr ?? tester.view.devicePixelRatio;
+        tester.view.devicePixelRatio = dpr;
+        tester.view.physicalSize = Size(win.$1 * dpr, win.$2 * dpr);
+      }
       if (!started) {
         started = true;
         // Before the app runs, so every HttpClient it creates is watched.

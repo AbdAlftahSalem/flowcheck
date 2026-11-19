@@ -18,4 +18,14 @@ void main() {
     expect(flow.settings.pageTypes, {'MyPage'});
     expect(UiFlow.parse('{"name": "a", "steps": [{"wait": 10}]}').settings.tappableTypes, isEmpty);
   });
+
+  test('window accepts a list or an object', () {
+    final a = UiFlow.parse('{"name": "a", "window": [390, 844], "steps": [{"wait": 10}]}');
+    expect(a.settings.window, (390.0, 844.0));
+    expect(a.settings.windowDpr, isNull);
+    final b = UiFlow.parse('{"name": "a", "window": {"width": 360, "height": 640, "dpr": 2}, "steps": [{"wait": 10}]}');
+    expect(b.settings.window, (360.0, 640.0));
+    expect(b.settings.windowDpr, 2.0);
+    expect(UiFlow.parse('{"name": "a", "steps": [{"wait": 10}]}').settings.window, isNull);
+  });
 }

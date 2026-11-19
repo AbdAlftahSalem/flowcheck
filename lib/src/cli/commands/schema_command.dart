@@ -95,6 +95,7 @@ class SchemaCommand implements CliCommand {
         'timeout_ms': {'type': 'integer'},
         'check_every_step': {'type': 'boolean'},
         'video': {'type': 'boolean'},
+        'window': {'description': 'logical window size for headless/desktop runs: [390, 844] or {"width": 390, "height": 844, "dpr": 3}'},
         'loader_types': {'type': 'array', 'items': {'type': 'string'}, 'description': 'widget types of your own loaders (e.g. ["SkeletonList"]) that wait_for_data and wait_until idle should wait for'},
         'tappable_types': {'type': 'array', 'items': {'type': 'string'}, 'description': 'widget types explore should treat as buttons (your own tappable widgets)'},
         'page_types': {'type': 'array', 'items': {'type': 'string'}, 'description': 'widget types that mark a page for explore, besides Scaffold and CupertinoPageScaffold'},
