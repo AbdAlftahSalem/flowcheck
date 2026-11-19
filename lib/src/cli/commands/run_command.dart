@@ -20,6 +20,8 @@ class RunCommand implements CliCommand {
   -d, --device <id>     emulator-5554, a phone id, linux, windows, macos (default: flutter picks)
   --out <dir>           report folder (default: flowcheck_report)
   --dart-define K=V     passed to the app (repeatable)
+  --entry <file>        the file whose main() starts your app (default: lib/main.dart), e.g. lib/main_dev.dart
+  --flavor <name>       build flavor, passed to flutter
   --no-video            do not record the run video
   --keep-frames         keep the video's frames next to run.mp4
   --update-baseline     save this run's screenshots as the approved ones
@@ -31,7 +33,7 @@ class RunCommand implements CliCommand {
   Future<int> run(List<String> raw) async {
     final a = Args(raw,
         flags: {'no-video', 'keep-frames', 'open', 'help', 'update-baseline'},
-        options: {'device', 'out', 'dart-define'},
+        options: {'device', 'out', 'dart-define', 'entry', 'flavor'},
         short: {'-d': 'device', '-h': 'help'});
     if (a.flag('help')) {
       stdout.writeln(usage);
@@ -67,7 +69,8 @@ class RunCommand implements CliCommand {
 
     final out = Directory(a.option('out') ?? 'flowcheck_report')..createSync(recursive: true);
     final outAbs = out.absolute.path;
-    Generator.writeTest(project.name, sources);
+    Generator.writeTest(project.name, sources, entry: a.option('entry') ?? 'lib/main.dart');
+    final flavor = a.option('flavor');
     final defines = [
       'FLOWCHECK_OUT=$outAbs',
       if (a.flag('update-baseline')) 'FLOWCHECK_UPDATE_BASELINE=true',
@@ -75,7 +78,7 @@ class RunCommand implements CliCommand {
     ];
     final List<String> cmd;
     if (onDesktop) {
-      cmd = ['test', Generator.testPath, '-d', device, for (final d in defines) '--dart-define=$d'];
+      cmd = ['test', Generator.testPath, '-d', device, if (flavor != null) ...['--flavor', flavor], for (final d in defines) '--dart-define=$d'];
     } else {
       Generator.writeDriver(outAbs);
       cmd = [
@@ -83,6 +86,7 @@ class RunCommand implements CliCommand {
         '--driver=${Generator.driverPath}',
         '--target=${Generator.testPath}',
         if (device != null) ...['-d', device],
+        if (flavor != null) ...['--flavor', flavor],
         for (final d in defines) '--dart-define=$d',
       ];
     }
