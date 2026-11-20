@@ -7,7 +7,13 @@ class Generator {
   static const testPath = 'integration_test/flowcheck_generated_test.dart';
   static const driverPath = 'test_driver/flowcheck_driver.dart';
 
-  static void writeTest(String appName, List<String> flows) {
+  /// [entry] is the app's entry file under lib/ (default lib/main.dart); its `main` starts the app.
+  static void writeTest(String appName, List<String> flows, {String entry = 'lib/main.dart'}) {
+    final entryPath = entry.replaceAll(r'\', '/');
+    if (!entryPath.startsWith('lib/') || !entryPath.endsWith('.dart')) {
+      throw ArgumentError('--entry must be a .dart file under lib/, e.g. lib/main_dev.dart (got $entry)');
+    }
+    final entryImport = 'package:$appName/${entryPath.substring(4)}';
     final enc = flows.map((f) => "  '${base64Encode(utf8.encode(f))}',").join('\n');
     File(testPath)
       ..createSync(recursive: true)
@@ -16,7 +22,7 @@ class Generator {
 import 'dart:convert';
 
 import 'package:flowcheck/flowcheck.dart';
-import 'package:$appName/main.dart' as app;
+import '$entryImport' as app;
 
 const _flows = <String>[
 $enc

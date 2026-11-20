@@ -28,7 +28,7 @@ class InitCommand implements CliCommand {
           {'enter_text': 'Email', 'value': r'${email}'},
           {'enter_text': 'Password', 'value': r'${env.APP_PASSWORD}'},
           {'tap': 'Sign in'},
-          {'expect': {'type': 'SnackBar'}, 'note': 'a success message shows'},
+          {'expect': {'text_contains': 'Welcome'}, 'note': 'a success message shows (snackbars and toasts: match them by their text)'},
           {'expect': 'Home'},
           {'check': 'screen', 'sizes': [[360, 640], [430, 932]], 'text_scales': [1.3]},
           {'explore': 'screen', 'max': 10},

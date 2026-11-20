@@ -1,10 +1,10 @@
 import 'dart:io' show Directory, Platform;
 
-import 'package:flutter/material.dart' show ProgressIndicator;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../actions/registry.dart';
+import 'loaders.dart';
 import '../capture/frame_recorder.dart';
 import '../capture/baseline.dart';
 import '../capture/tap_overlay.dart';
@@ -95,7 +95,7 @@ class FlowRunner implements StepContext {
   @override
   Future<void> waitForData({int timeoutMs = 15000}) async {
     final net = NetworkWatch.current;
-    final loaders = find.byWidgetPredicate((w) => w is ProgressIndicator);
+    final loaders = find.byWidgetPredicate((w) => isLoaderWidget(w, extraTypes: flow.settings.loaderTypes));
     final end = DateTime.now().add(Duration(milliseconds: timeoutMs));
     final t0 = DateTime.now();
     var waited = false;

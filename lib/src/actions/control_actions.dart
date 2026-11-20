@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../engine/loaders.dart';
 import '../engine/step_context.dart';
 import '../model/step_spec.dart';
 import 'action.dart';
@@ -34,7 +34,7 @@ class WaitUntilAction extends FlowAction {
     final end = DateTime.now().add(Duration(milliseconds: ctx.timeoutFor(s)));
     // A loader that is part of the design (e.g. a progress bar) can be excluded with "ignore_types".
     final ignore = (s.field<List>('ignore_types') ?? const []).map((e) => e.toString()).toSet();
-    final loaders = find.byWidgetPredicate((w) => w is ProgressIndicator && !ignore.contains(w.runtimeType.toString()));
+    final loaders = find.byWidgetPredicate((w) => isLoaderWidget(w, extraTypes: ctx.settings.loaderTypes, ignore: ignore));
     bool loading() => loaders.hitTestable().evaluate().isNotEmpty;
     while (loading()) {
       if (DateTime.now().isAfter(end)) throw Exception('still loading after ${ctx.timeoutFor(s) ~/ 1000}s');
