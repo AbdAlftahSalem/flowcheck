@@ -76,7 +76,7 @@ flowcheck calls your `lib/main.dart`'s `main()` to start the app, exactly like a
     { "enter_text": "Email", "value": "${email}" },
     { "enter_text": "Password", "value": "${env.APP_PASSWORD}" },
     { "tap": "Sign in" },
-    { "expect": { "type": "SnackBar" }, "note": "a success message shows" },
+    { "expect": { "text_contains": "Welcome" }, "note": "a success message shows (match snackbars and toasts by their text)" },
     { "expect": "Home", "timeout_ms": 30000 },
     { "expect_count": { "type": "BottomNavigationBarItem" }, "count": 4 },
     { "check": "screen", "sizes": [[360, 640], [430, 932]], "text_scales": [1.3] },
@@ -164,6 +164,10 @@ The same screen is re-laid-out at each size and font scale, without restarting t
 | `slow_step_ms` | 8000 | slower steps get a `slow_step` warning |
 | `fail_on` | overflow, exception, image_error | problem kinds that fail a step |
 | `check_matrix` | none | default sizes / text scales for every `check` |
+| `window` | host's | logical window size for headless/desktop runs: `[390, 844]` or `{"width": 390, "height": 844, "dpr": 3}`. Applied before the app starts |
+| `loader_types` | none | widget type names of your own loaders (`["SkeletonList"]`, a shimmer, a custom spinner). Material and Cupertino spinners are always known |
+| `tappable_types` | none | widget type names `explore` treats as buttons, for your own tappable widgets (built in: `InkWell`, `GestureDetector`, Material/Cupertino buttons, `ListTile`, FAB) |
+| `page_types` | none | widget type names that mark a page for `explore`, besides `Scaffold` and `CupertinoPageScaffold` |
 | `explore_deny` | logout, delete, حذف… | words `explore` never taps |
 
 ---
@@ -178,7 +182,7 @@ dart run flowcheck validate flowcheck/*.json   # check files without running
 dart run flowcheck schema                      # print the JSON schema
 ```
 
-Options: `-d <device>`, `--out <dir>`, `--dart-define K=V`, `--no-video`, `--keep-frames`, `--open`.
+Options: `-d <device>`, `--entry <file>` (the file whose `main()` starts the app, default `lib/main.dart`, e.g. `lib/main_dev.dart`), `--flavor <name>`, `--out <dir>`, `--dart-define K=V`, `--no-video`, `--keep-frames`, `--open`.
 
 Exit code is 0 when every step passed, so it drops straight into CI.
 
@@ -236,6 +240,11 @@ Adding a check: a class extending `ScreenCheck` in `checks/`, listed in `ScreenS
 
 ## Notes
 
+- **Works with any state management.** flowcheck starts your app through its own `main()` and drives it through the widget tree and the `Navigator`. It does not import or know GetX, Bloc, Riverpod, Provider or anything else.
+- **Material and Cupertino apps both work.** Spinners (`CircularProgressIndicator`, `CupertinoActivityIndicator`) are recognised as loaders; add your own with `loader_types`. Text fields are found by label or hint (`TextField`) or placeholder (`CupertinoTextField`).
+- **Snackbars and toasts: match them by text** (`{"expect": {"text_contains": "Saved"}}`). Libraries such as GetX, fluttertoast or other overlay packages do not show a `SnackBar` widget, so `{"type": "SnackBar"}` only works for the Material `ScaffoldMessenger`.
+- **Install it under `dev_dependencies` only**, with `integration_test`. flowcheck needs `flutter_test`, which is why it is not for app dependencies.
+- **Mobile first.** Android emulator/phone and iPhone simulator run through `flutter drive`. Web is not supported (the package uses `dart:io`).
 - Your app's `main()` must start the app (it usually does). Services that need a real phone (push, camera) behave as they do in any integration test.
 - On a phone the report travels back through the test driver; on desktop it is written directly.
 - Real backend: flowcheck taps for real. Point it at a test server and a test account.
@@ -286,13 +295,13 @@ No system dialog ever opens during a run. The flow says what the phone answers:
 | `permissions` | `"grant"`, `"deny"`, `"deny_forever"` for all, or per permission (`camera`, `microphone`, `location`, `photos`, `notification`, `storage`, …) — answers permission_handler and geolocator |
 | `image` | the file the camera and the gallery return (image_picker), or `"cancel"` for a user who backs out. The file is packed into the flow, so a phone run has it too |
 | `location` | the position geolocator returns |
-| `channels` | any other plugin: `{"channel.name": {"method": value}}` |
+| `channels` | any other plugin: `{"channel.name": {"method": value}}`. Active before your `main()` runs, so plugins used at startup (secure storage, path_provider) can be faked too |
 
 `{"set_device": {...}}` changes any of it from that step on. Each step in the report lists what the app asked the phone for (`permission asked: camera → denied`, `image from camera`, `location read: …`).
 
 The `example/` app is a profile page with a camera button and a location button; `example/flowcheck/camera_and_location.json` runs all three cases on it.
 
-Tested: Linux desktop. Android/iOS use the same plugin interfaces but have not been run yet. A fake microphone recording is not there yet (the microphone *permission* is).
+Tested: Linux desktop end to end; the example app builds for Android (`flutter build apk` passes) and Android/iOS use the same plugin interfaces, but a run on a real emulator/simulator has not happened yet. A fake microphone recording is not there yet (the microphone *permission* is).
 
 
 ## Dark mode and right-to-left

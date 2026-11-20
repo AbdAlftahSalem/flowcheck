@@ -60,6 +60,11 @@ class FlowSettings {
     this.visualThreshold = 0.5,
     this.failOn = const {'overflow', 'exception', 'image_error'},
     this.matrix = const CheckMatrix(),
+    this.window,
+    this.windowDpr,
+    this.loaderTypes = const <String>{},
+    this.tappableTypes = const <String>{},
+    this.pageTypes = const <String>{},
     this.exploreDeny = const ['logout', 'log out', 'sign out', 'delete', 'remove', 'تسجيل الخروج', 'خروج', 'حذف', 'إزالة'],
   });
 
@@ -111,6 +116,24 @@ class FlowSettings {
   /// What the fake phone answers: camera, gallery, permissions, location, plugin channels.
   final DeviceSettings? device;
 
+  /// Logical window size (width, height) the app runs in, for hosts with no real phone
+  /// screen (headless runs, desktop). Null: leave the host's size. Flow setting `window`.
+  final (double, double)? window;
+
+  /// Device pixel ratio for [window]. Null: keep the host's.
+  final double? windowDpr;
+
+  /// Widget type names of the app's own loaders (skeleton, shimmer, custom spinner),
+  /// on top of the Material and Cupertino spinners flowcheck already knows.
+  final Set<String> loaderTypes;
+
+  /// Widget type names `explore` treats as buttons, for custom tappables it cannot recognise
+  /// (built in: InkWell, GestureDetector, Material and Cupertino buttons, ListTile, FAB).
+  final Set<String> tappableTypes;
+
+  /// Widget type names that count as a page for `explore`, on top of Scaffold and CupertinoPageScaffold.
+  final Set<String> pageTypes;
+
   /// Words that `explore` never taps.
   final List<String> exploreDeny;
 
@@ -131,10 +154,22 @@ class FlowSettings {
         visualThreshold: (j['visual_threshold'] as num?)?.toDouble() ?? 0.5,
         failOn: j['fail_on'] is List ? {for (final k in j['fail_on'] as List) k.toString()} : const {'overflow', 'exception', 'image_error'},
         matrix: CheckMatrix.parse(j['check_matrix']),
+        window: _window(j['window']),
+        windowDpr: j['window'] is Map ? ((j['window'] as Map)['dpr'] as num?)?.toDouble() : null,
+        loaderTypes: j['loader_types'] is List ? {for (final t in j['loader_types'] as List) t.toString()} : const <String>{},
+        tappableTypes: j['tappable_types'] is List ? {for (final t in j['tappable_types'] as List) t.toString()} : const <String>{},
+        pageTypes: j['page_types'] is List ? {for (final t in j['page_types'] as List) t.toString()} : const <String>{},
         exploreDeny: j['explore_deny'] is List
             ? [for (final w in j['explore_deny'] as List) w.toString()]
             : const ['logout', 'log out', 'sign out', 'delete', 'remove', 'تسجيل الخروج', 'خروج', 'حذف', 'إزالة'],
       );
+}
+
+/// {"window": {"width": 390, "height": 844, "dpr": 3}} or {"window": [390, 844]}.
+(double, double)? _window(Object? v) {
+  if (v is List && v.length == 2 && v[0] is num && v[1] is num) return ((v[0] as num).toDouble(), (v[1] as num).toDouble());
+  if (v is Map && v['width'] is num && v['height'] is num) return ((v['width'] as num).toDouble(), (v['height'] as num).toDouble());
+  return null;
 }
 
 /// A whole flow file.

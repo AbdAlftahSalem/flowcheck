@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/cupertino.dart' show CupertinoPageScaffold;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+import '../device/device_sim.dart';
 import '../model/flow.dart';
 import '../report/flow_report.dart';
 import '../report/report_bundle.dart';
@@ -29,15 +31,29 @@ void flowcheckTests({required FutureOr<void> Function() appMain, required List<S
   for (final src in flows) {
     final flow = UiFlow.parse(src);
     testWidgets('flowcheck: ${flow.name}', (tester) async {
+      final win = flow.settings.window;
+      if (win != null) {
+        // A phone-sized window for hosts that have none (headless runs, desktop).
+        final dpr = flow.settings.windowDpr ?? tester.view.devicePixelRatio;
+        tester.view.devicePixelRatio = dpr;
+        tester.view.physicalSize = Size(win.$1 * dpr, win.$2 * dpr);
+      }
       if (!started) {
         started = true;
         // Before the app runs, so every HttpClient it creates is watched.
         NetworkWatch.install();
+        // The fake phone is ready before main() too, so plugins the app uses while starting
+        // (secure storage, path_provider, preferences...) answer what the flow's "device" says.
+        await DeviceSim(tester, flow.settings.device).install();
         await appMain();
-        final end = DateTime.now().add(startup);
+        final begin = DateTime.now();
+        final end = begin.add(startup);
         while (DateTime.now().isBefore(end)) {
           await tester.pump(const Duration(milliseconds: 200));
-          if (find.byType(Scaffold).evaluate().isNotEmpty) break;
+          // The first screen is up: a Material or Cupertino page, or (apps with their own
+          // page widgets) any app widget that has been on screen for a few seconds.
+          if (find.byType(Scaffold).evaluate().isNotEmpty || find.byType(CupertinoPageScaffold).evaluate().isNotEmpty) break;
+          if (find.byType(WidgetsApp).evaluate().isNotEmpty && DateTime.now().difference(begin) > const Duration(seconds: 3)) break;
         }
       }
       final runner = FlowRunner(tester, flow);
