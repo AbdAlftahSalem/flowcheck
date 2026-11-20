@@ -301,7 +301,7 @@ No system dialog ever opens during a run. The flow says what the phone answers:
 
 The `example/` app is a profile page with a camera button and a location button; `example/flowcheck/camera_and_location.json` runs all three cases on it.
 
-Tested: Linux desktop. Android/iOS use the same plugin interfaces but have not been run yet. A fake microphone recording is not there yet (the microphone *permission* is).
+Tested: Linux desktop end to end; the example app builds for Android (`flutter build apk` passes) and Android/iOS use the same plugin interfaces, but a run on a real emulator/simulator has not happened yet. A fake microphone recording is not there yet (the microphone *permission* is).
 
 
 ## Dark mode and right-to-left

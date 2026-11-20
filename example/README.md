@@ -24,10 +24,10 @@ dart run flowcheck run flowcheck/camera_and_location.json -d <iphone-sim-id> # i
 ```
 
 Phone runs use `flutter drive`, so add `flutter_driver` (`sdk: flutter`) to `dev_dependencies`. This
-example folder only ships the Linux runner: create the phone folders first with
-`flutter create --platforms=android,ios .`.
+example ships the Android folder (the debug APK builds clean); for an iPhone simulator run, create
+the iOS folder on a Mac first with `flutter create --platforms=ios .`.
 
-Desktop (`-d linux`, `macos`, `windows`) is also possible and is the only path tested so far;
+Desktop (`-d linux`, `macos`, `windows`) is also possible and is the only path run end to end so far;
 baseline screenshot comparison works there only.
 
 ## What you get
