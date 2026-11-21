@@ -51,12 +51,13 @@ void main() {
     test('aligns icon, number and description', () {
       final p = RunPrinter(term: plain);
       expect(p.line('FLOWCHECK ✅ 3 see "Sign in"'), '  [ok]   3  see "Sign in"');
-      expect(p.line('FLOWCHECK ❌ 12 tap "Save" — element not found'), '  [x]  12  tap "Save" — element not found');
+      expect(p.line('FLOWCHECK ❌ 12 tap "Save" — element not found'), '  [x]  12  tap "Save"\n            · element not found');
     });
 
-    test('dims problems after the description', () {
+    test('gives each problem its own dim sub-row', () {
       final p = RunPrinter(term: ansi);
-      expect(p.line('FLOWCHECK ⚠️ 2 tap "Login" — slow_step: took 5.2s'), '  \x1B[33m▲\x1B[0m   2  tap "Login"\x1B[2m — slow_step: took 5.2s\x1B[0m');
+      expect(p.line('FLOWCHECK ⚠️ 2 tap "Login" — slow_step: took 5.2s | duplicate_request: GET /x sent 2 times in one step'),
+          '  \x1B[33m▲\x1B[0m   2  tap "Login"\n         \x1B[2m· slow_step: took 5.2s\x1B[0m\n         \x1B[2m· duplicate_request: GET /x sent 2 times in one step\x1B[0m');
     });
 
     test('dims a skipped step', () {
@@ -72,6 +73,48 @@ void main() {
     test('keeps FLOWCHECK_DONE out of the terminal', () {
       final p = RunPrinter(term: plain);
       expect(p.line('FLOWCHECK_DONE login 5 0 0 0'), isNull);
+    });
+  });
+
+  group('device echo and flutter noise', () {
+    test('parses lines behind the phone\'s I/flutter echo', () {
+      final p = RunPrinter(term: plain);
+      expect(p.line('I/flutter (25569): FLOWCHECK_FLOW 3/18 livestock'), '\nflow 3/18 · livestock');
+      expect(p.line('I/flutter (25569): FLOWCHECK ✅ 1 see "Sign in"'), '  [ok]   1  see "Sign in"');
+      expect(p.line('I/flutter (25569): FLOWCHECK_DONE login 5 0 0 0'), isNull);
+    });
+
+    test('drops flowcheck\'s own test-failure dump (the red row already said it)', () {
+      final p = RunPrinter(term: plain);
+      expect(p.line('I/flutter (25569): ══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞═══'), isNull);
+      expect(p.line('I/flutter (25569): The following TestFailure was thrown running a test:'), isNull);
+      expect(p.line('I/flutter (25569): 1 step(s) failed — open the flowcheck report'), isNull);
+      expect(p.line('I/flutter (25569): ════════════════════════'), isNull);
+      expect(p.line('I/flutter (25569): 01:38 +1: flowcheck: feed [E]'), isNull);
+      expect(p.line('I/flutter (25569):   Test failed. See exception logs above.'), isNull);
+      expect(p.line('I/flutter (25569):   The test description was: flowcheck: feed'), isNull);
+    });
+
+    test('shows a real app crash dump', () {
+      final p = RunPrinter(term: plain);
+      p.line('══╡ EXCEPTION CAUGHT BY RENDERING LIBRARY ╞═══');
+      p.line('The following StateError was thrown:');
+      final out = p.line('════════════════════════════');
+      expect(out, contains('StateError'));
+    });
+
+    test('keeps build errors visible', () {
+      final p = RunPrinter(term: plain);
+      expect(p.line('e: file:///x.kt:1:5 Error: unresolved reference'), isNotNull);
+    });
+
+    test('a phase prints once ever, and never after the flows started', () {
+      final p = RunPrinter(term: plain);
+      expect(p.line('Installing build/app/outputs/flutter-apk/app-debug.apk...'), isNotNull);
+      expect(p.line('Connecting to VM Service at ws://x'), isNotNull);
+      expect(p.line('Installing build/app/outputs/flutter-apk/app-debug.apk...'), isNull);
+      p.line('FLOWCHECK_FLOW 1/3 login');
+      expect(p.line('Installing build/app/outputs/flutter-apk/app-debug.apk...'), isNull);
     });
   });
 
