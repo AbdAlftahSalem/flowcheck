@@ -19,22 +19,25 @@ class RunCommand implements CliCommand {
   @override
   String get usage => '''usage: dart run flowcheck run <flow.json | folder>... [options]
 
-  -d, --device <id>     emulator-5554, a phone id, linux, windows, macos (default: flutter picks)
+  -d, --device <id>     emulator-5554, a phone id, linux, windows, macos, vm (headless, CI) (default: flutter picks)
   --out <dir>           report folder (default: flowcheck_report)
   --dart-define K=V     passed to the app (repeatable)
   --entry <file>        the file whose main() starts your app (default: lib/main.dart), e.g. lib/main_dev.dart
   --flavor <name>       build flavor, passed to flutter
+  --chain               let each flow continue from the screen the previous one ended on
+                        (default: every flow gets a fresh app; on Android the app's data
+                        is cleared first, so no flow sees another flow's login or drafts)
   --no-video            do not record the run video
   --keep-frames         keep the video's frames next to run.mp4
   --update-baseline     save this run's screenshots as the approved ones
   --open                open the report when done''';
 
-  static const _desktop = {'linux', 'windows', 'macos'};
+  static const _desktop = {'linux', 'windows', 'macos', 'vm'};
 
   @override
   Future<int> run(List<String> raw) async {
     final a = Args(raw,
-        flags: {'no-video', 'keep-frames', 'open', 'help', 'update-baseline'},
+        flags: {'no-video', 'keep-frames', 'open', 'help', 'update-baseline', 'chain'},
         options: {'device', 'out', 'dart-define', 'entry', 'flavor'},
         short: {'-d': 'device', '-h': 'help'});
     if (a.flag('help')) {
@@ -71,31 +74,44 @@ class RunCommand implements CliCommand {
 
     final out = Directory(a.option('out') ?? 'flowcheck_report')..createSync(recursive: true);
     final outAbs = out.absolute.path;
-    Generator.writeTest(project.name, sources, entry: a.option('entry') ?? 'lib/main.dart');
     final flavor = a.option('flavor');
-    final defines = [
-      'FLOWCHECK_OUT=$outAbs',
-      if (a.flag('update-baseline')) 'FLOWCHECK_UPDATE_BASELINE=true',
-      ...a.all('dart-define'),
-    ];
-    final List<String> cmd;
-    if (onDesktop) {
-      cmd = ['test', Generator.testPath, '-d', device, if (flavor != null) ...['--flavor', flavor], for (final d in defines) '--dart-define=$d'];
-    } else {
-      Generator.writeDriver(outAbs);
-      cmd = [
-        'drive',
-        '--driver=${Generator.driverPath}',
-        '--target=${Generator.testPath}',
-        if (device != null) ...['-d', device],
-        if (flavor != null) ...['--flavor', flavor],
-        for (final d in defines) '--dart-define=$d',
-      ];
-    }
+    final chain = a.flag('chain');
     final printer = RunPrinter();
     stdout.writeln(printer.banner(paths.length, device ?? 'default device'));
     _raw = File('$outAbs/flutter_output.log').openWrite();
-    final code = await _flutter(cmd, '$outAbs/flutter_output.log', printer);
+    var code = 0;
+    // Fresh by default: every flow starts on a clean app, so a login (or a cart,
+    // a draft) from one flow can never break the next. --chain keeps the old
+    // "flows continue from each other" behavior in one invocation.
+    final rounds = chain ? 1 : sources.length;
+    for (var i = 0; i < rounds; i++) {
+      final batch = chain ? sources : [sources[i]];
+      if (!chain) await _freshDevice(project, device, printer);
+      Generator.writeTest(project.name, batch, entry: a.option('entry') ?? 'lib/main.dart');
+      final defines = [
+        'FLOWCHECK_OUT=$outAbs',
+        'FLOWCHECK_FLOW_INDEX=${i + 1}',
+        'FLOWCHECK_FLOW_TOTAL=${sources.length}',
+        if (a.flag('update-baseline')) 'FLOWCHECK_UPDATE_BASELINE=true',
+        ...a.all('dart-define'),
+      ];
+      final List<String> cmd;
+      if (onDesktop) {
+        cmd = ['test', Generator.testPath, '-d', device == 'vm' ? 'flutter-tester' : device, if (flavor != null) ...['--flavor', flavor], for (final d in defines) '--dart-define=$d'];
+      } else {
+        Generator.writeDriver(outAbs);
+        cmd = [
+          'drive',
+          '--driver=${Generator.driverPath}',
+          '--target=${Generator.testPath}',
+          if (device != null) ...['-d', device],
+          if (flavor != null) ...['--flavor', flavor],
+          for (final d in defines) '--dart-define=$d',
+        ];
+      }
+      final c = await _flutter(cmd, '$outAbs/flutter_output.log', printer);
+      if (c != 0 && code == 0) code = c;
+    }
     await _raw!.flush();
     await _raw!.close();
 
@@ -132,6 +148,25 @@ class RunCommand implements CliCommand {
     return failed == 0 && code == 0 ? 0 : 1;
   }
 
+  /// Wipes the app's data on an Android phone/emulator so the next flow starts
+  /// logged out and empty. Best effort: a miss only means flows share state.
+  Future<void> _freshDevice(Project project, String? device, RunPrinter printer) async {
+    if (device == null || _desktop.contains(device)) return;
+    final appId = project.androidApplicationId();
+    if (appId == null) return;
+    try {
+      final r = await Process.run(Project.adb, ['-s', device, 'shell', 'pm', 'clear', appId]).timeout(const Duration(seconds: 30));
+      if (r.exitCode != 0) throw 'exit ${r.exitCode}';
+    } catch (_) {
+      if (!_warnedClear) {
+        _warnedClear = true;
+        stdout.writeln(printer.term.dim('  (could not clear the app data on $device; flows will share the app state)'));
+      }
+    }
+  }
+
+  bool _warnedClear = false;
+
   /// The last lines flutter printed, shown when it fails with no step failed.
   final List<String> _tail = [];
 
@@ -155,7 +190,6 @@ class RunCommand implements CliCommand {
 
   Future<int> _flutter(List<String> cmd, String logPath, RunPrinter printer) async {
     final proc = await Process.start(Project.flutter, cmd, runInShell: Platform.isWindows);
-    var inError = false;
     void say(String l) {
       stdout.writeln(l);
       printer.markPrinted();
@@ -166,9 +200,6 @@ class RunCommand implements CliCommand {
       if (_tail.length > 40) _tail.removeAt(0);
       final shown = printer.line(l);
       if (shown != null) say(shown);
-      if (l.contains('EXCEPTION CAUGHT')) inError = true;
-      if (inError || l.contains('Error:') || l.contains('error:')) say(l);
-      if (inError && l.startsWith('════') && !l.contains('EXCEPTION')) inError = false;
     }
 
     final o = proc.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(line).asFuture<void>();
