@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 
 import '../../report/junit_writer.dart';
 import '../flow_files.dart';
 import '../generator.dart';
 import '../index_page.dart';
+import '../progress.dart';
 import '../project.dart';
 import '../video.dart';
 import 'command.dart';
@@ -92,7 +94,7 @@ class RunCommand implements CliCommand {
     }
     stdout.writeln('flowcheck · ${paths.length} flow(s) · ${device ?? 'default device'}');
     _raw = File('$outAbs/flutter_output.log').openWrite();
-    final code = await _flutter(cmd);
+    final code = await _flutter(cmd, '$outAbs/flutter_output.log');
     await _raw!.flush();
     await _raw!.close();
 
@@ -148,27 +150,46 @@ class RunCommand implements CliCommand {
     return out;
   }
 
-  Future<int> _flutter(List<String> cmd) async {
+  Future<int> _flutter(List<String> cmd, String logPath) async {
     final proc = await Process.start(Project.flutter, cmd, runInShell: Platform.isWindows);
     var inError = false;
+    final progress = RunProgress();
+    void say(String l) {
+      stdout.writeln(l);
+      progress.markPrinted();
+    }
     void line(String l) {
       _raw?.writeln(l);
       _tail.add(l);
       if (_tail.length > 40) _tail.removeAt(0);
+      final flowStart = progress.flowLine(l);
+      if (flowStart != null) {
+        say(flowStart);
+        return;
+      }
       final i = l.indexOf('FLOWCHECK ');
       if (i >= 0) {
-        stdout.writeln(l.substring(i + 10));
+        say(l.substring(i + 10));
         return;
       }
       if (l.contains('FLOWCHECK_DONE')) return;
+      final phase = progress.phaseLine(l);
+      if (phase != null) say(phase);
       if (l.contains('EXCEPTION CAUGHT')) inError = true;
-      if (inError || l.contains('Error:') || l.contains('error:')) stdout.writeln(l);
+      if (inError || l.contains('Error:') || l.contains('error:')) say(l);
       if (inError && l.startsWith('════') && !l.contains('EXCEPTION')) inError = false;
     }
 
     final o = proc.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(line).asFuture<void>();
     final e = proc.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen(line).asFuture<void>();
+    // A heartbeat while flutter prints nothing (a long first Gradle/Xcode build,
+    // a slow install), so a silent screen never reads as a hang.
+    final tick = Timer.periodic(const Duration(seconds: 5), (_) {
+      final beat = progress.heartbeat(logPath);
+      if (beat != null) say(beat);
+    });
     final code = await proc.exitCode;
+    tick.cancel();
     await Future.wait([o, e]);
     return code;
   }
