@@ -186,6 +186,8 @@ Options: `-d <device>`, `--entry <file>` (the file whose `main()` starts the app
 
 Exit code is 0 when every step passed, so it drops straight into CI.
 
+While it works, flowcheck says what it is doing: building the app, installing it, connecting, then one line per flow and per step. A first build can take many minutes, so during a long silent stretch a heartbeat prints the phase, the elapsed time, and where the full log lives (`flutter_output.log` under `--out`, default `flowcheck_report/`).
+
 ---
 
 ## The report
