@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,6 +24,7 @@ class PluginChannels {
   void apply() {
     final s = _settings();
     _installScanner();
+    _installStorage();
     if (s.touchesPermissions) _on(_permissionChannel, _permissions);
     if (s.location != null || s.touchesPermissions) {
       for (final c in _geoChannels) {
@@ -79,6 +82,84 @@ class PluginChannels {
     });
     for (final c in _scannerEvents) {
       _on(c, (call) async => null);
+    }
+  }
+
+  // startup storage ----------------------------------------------------------
+
+  static const _secureStorage = 'plugins.it_nomads.com/flutter_secure_storage';
+  static const _sharedPrefs = 'plugins.flutter.io/shared_preferences';
+  static const _pathProvider = 'plugins.flutter.io/path_provider';
+
+  static final _secureData = <String, String>{};
+  static final _prefs = <String, Object?>{};
+  static String? _tmp;
+
+  /// In-memory answers for the storage plugins apps read while starting
+  /// (flutter_secure_storage, shared_preferences) and a temp folder for
+  /// path_provider. A flowcheck run never touches the phone's real keystore:
+  /// every flow starts with empty storage, which is exactly the fresh state
+  /// the per-flow runs promise. A flow can still answer these channels itself
+  /// via device settings (its handlers win - see apply()).
+  void _installStorage() {
+    if (!_installed.contains(_secureStorage)) {
+      _on(_secureStorage, (call) async {
+        final key = (call.arguments as Map?)?['key'] as String?;
+        switch (call.method) {
+          case 'read':
+            return _secureData[key];
+          case 'write':
+            _secureData[key ?? ''] = (call.arguments as Map)['value'] as String? ?? '';
+          case 'delete':
+            _secureData.remove(key);
+          case 'deleteAll':
+            _secureData.clear();
+          case 'readAll':
+            return Map<String, String>.of(_secureData);
+          case 'containsKey':
+            return _secureData.containsKey(key);
+        }
+        return null;
+      });
+    }
+    if (!_installed.contains(_sharedPrefs)) {
+      _on(_sharedPrefs, (call) async {
+        final args = call.arguments as Map?;
+        final key = args?['key'] as String?;
+        switch (call.method) {
+          case 'getAll':
+          case 'getAllWithPrefix':
+            return Map<String, Object?>.of(_prefs);
+          case 'setValue':
+            _prefs[key ?? ''] = args?['value'];
+            return true;
+          case 'remove':
+            _prefs.remove(key);
+            return true;
+          case 'clear':
+          case 'clearWithPrefix':
+            _prefs.clear();
+            return true;
+          case 'commit':
+            return true;
+        }
+        return null;
+      });
+    }
+    if (!_installed.contains(_pathProvider)) {
+      _on(_pathProvider, (call) async {
+        _tmp ??= Directory.systemTemp.createTempSync('flowcheck').path;
+        final sub = switch (call.method) {
+          'getTemporaryDirectory' => 'tmp',
+          'getApplicationSupportDirectory' => 'support',
+          'getLibraryDirectory' => 'lib',
+          'getExternalStorageDirectory' || 'getExternalStorageDirectories' => 'ext',
+          'getDownloadsDirectory' => 'downloads',
+          _ => 'docs',
+        };
+        final dir = Directory('$_tmp/$sub')..createSync(recursive: true);
+        return call.method == 'getExternalStorageDirectories' ? [dir.path] : dir.path;
+      });
     }
   }
 
