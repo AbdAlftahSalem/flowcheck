@@ -28,9 +28,15 @@ void flowcheckTests({required FutureOr<void> Function() appMain, required List<S
   var started = false;
   final sent = <String, Object>{};
 
+  var flowIndex = 0;
   for (final src in flows) {
+    flowIndex++;
     final flow = UiFlow.parse(src);
+    final thisFlow = flowIndex;
     testWidgets('flowcheck: ${flow.name}', (tester) async {
+      // The CLI turns this marker into a "flow i/n: name" line before the steps print.
+      // ignore: avoid_print
+      print('FLOWCHECK_FLOW $thisFlow/${flows.length} ${flow.name}');
       final win = flow.settings.window;
       if (win != null) {
         // A phone-sized window for hosts that have none (headless runs, desktop).
