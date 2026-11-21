@@ -71,6 +71,7 @@ class RunPrinter {
   int _flowIndex = 0;
   int _flowCount = 0;
   String _flowName = '';
+  final Set<String> _seenPhases = {};
 
   /// How long the run stays silent before a heartbeat prints.
   static const heartbeatAfter = Duration(seconds: 15);
@@ -78,15 +79,50 @@ class RunPrinter {
   /// The run's header line, printed once before flutter starts.
   String banner(int flowCount, String device) => term.bold('flowcheck · $flowCount flow${flowCount == 1 ? '' : 's'} · $device');
 
+  /// The echo prefix a phone adds to everything the app prints.
+  static final _deviceEcho = RegExp('^[A-Z]/flutter \\(\\s*\\d+\\): ');
+
+  /// flutter test's own progress and failure chatter: the run view already
+  /// shows a row per step and a section per flow, so these are noise here.
+  static final _testProgress = RegExp('^\\d+:\\d+ \\+\\d+');
+
+  /// The dump flutter prints when a test fails. Buffered whole, then dropped
+  /// when it is flowcheck's own step-failure expectation (the red step row
+  /// already said what failed) and shown when the app itself crashed.
+  List<String>? _dump;
+
   /// What one raw flutter line should show on screen, or null to keep it in
   /// the log only.
   String? line(String raw) {
-    final flow = _flowHeader(raw);
+    final l = raw.replaceFirst(_deviceEcho, '');
+    if (_dump != null) return _collectDump(l);
+    if (l.contains('EXCEPTION CAUGHT')) {
+      _dump = [l];
+      return null;
+    }
+    final t = l.trimLeft();
+    if (_testProgress.hasMatch(t)) return null;
+    if (t.startsWith('Test failed. See exception logs above.')) return null;
+    if (t.startsWith('The test description was: flowcheck:')) return null;
+    final flow = _flowHeader(l);
     if (flow != null) return flow;
-    final i = raw.indexOf('FLOWCHECK ');
-    if (i >= 0) return _stepLine(raw.substring(i + 10));
-    if (raw.contains('FLOWCHECK_DONE')) return null;
-    return _phaseLine(raw);
+    final i = l.indexOf('FLOWCHECK ');
+    if (i >= 0) return _stepLine(l.substring(i + 10));
+    if (l.contains('FLOWCHECK_DONE')) return null;
+    final phase = _phaseLine(l);
+    if (phase != null) return phase;
+    // Build and tool errors stay visible; everything else lives in the log.
+    if (l.contains('Error:') || l.contains('error:') || l.contains('FAILURE:')) return l;
+    return null;
+  }
+
+  String? _collectDump(String l) {
+    _dump!.add(l);
+    if (!l.startsWith('════')) return null; // the dump's closing rule
+    final block = _dump!;
+    _dump = null;
+    if (block.any((x) => x.contains('open the flowcheck report'))) return null;
+    return block.join('\n');
   }
 
   /// A bold section header for the generated test's `FLOWCHECK_FLOW i/n name`
@@ -110,27 +146,32 @@ class RunPrinter {
 
   /// Reformats the engine's step lines. The "step started" marker only says a
   /// step is running - the heartbeat covers that - so it stays in the log.
-  /// A finished step gets one aligned row: icon, number, description, with
-  /// problems dimmed at the end (the engine appends them after " - ").
+  /// A finished step gets one aligned row: icon, number, description. The
+  /// problems the engine appends after " - " (separated by " | ") each get
+  /// their own dim sub-row under the step, so a long list stays readable
+  /// instead of one wrapped mega-line.
   String? _stepLine(String content) {
     if (content.startsWith('▶ ')) return null;
     final sp = content.indexOf(' ');
     if (sp < 0) return '  $content';
-    final icon = term.icon(_statusOf(content.substring(0, sp)));
+    final status = _statusOf(content.substring(0, sp));
+    final icon = term.icon(status);
     final rest = content.substring(sp + 1);
     final sp2 = rest.indexOf(' ');
     if (sp2 < 0) return '  $icon $rest';
     final num = rest.substring(0, sp2).padLeft(3);
     var desc = rest.substring(sp2 + 1);
-    var extra = '';
+    final problems = <String>[];
     final cut = desc.indexOf(' — ');
     if (cut >= 0) {
-      extra = term.dim(desc.substring(cut));
+      problems.addAll(desc.substring(cut + 3).split(' | '));
       desc = desc.substring(0, cut);
     }
-    final status = _statusOf(content.substring(0, sp));
     if (status == 'skip') desc = term.dim(desc);
-    return '  $icon $num  $desc$extra';
+    final row = '  $icon $num  $desc';
+    if (problems.isEmpty) return row;
+    final indent = ' ' * (term.ansi ? 9 : 12);
+    return '$row\n${problems.map((p) => '$indent${term.dim('· $p')}').join('\n')}';
   }
 
   static String _statusOf(String token) => switch (token) {
@@ -157,7 +198,8 @@ class RunPrinter {
     } else if (l.contains('vm service') || l.contains('connecting to') || l.contains('observatory')) {
       next = 'connecting to the app';
     }
-    if (next == null || next == phase) return null;
+    if (next == null || _seenPhases.contains(next) || _flowIndex > 0) return null;
+    _seenPhases.add(next);
     phase = next;
     return term.dim(term.ansi ? '  » $phase' : '  > $phase');
   }

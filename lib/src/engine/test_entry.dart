@@ -17,10 +17,15 @@ import 'network_watch.dart';
 
 const String _outDir = String.fromEnvironment('FLOWCHECK_OUT');
 
+const int _envFlowIndex = int.fromEnvironment('FLOWCHECK_FLOW_INDEX');
+const int _envFlowTotal = int.fromEnvironment('FLOWCHECK_FLOW_TOTAL');
+
 /// Registers one test per flow. The generated integration test calls this.
 ///
-/// [appMain] starts the app (your `main`). It runs once; each next flow goes on
-/// from the screen the previous one ended on.
+/// [appMain] starts the app (your `main`). It runs once per invocation. The
+/// CLI runs every flow in its own invocation (unless `--chain` is given), so
+/// each flow starts on a fresh app; on Android it also clears the app's data
+/// between flows, so no flow sees another flow's login or drafts.
 void flowcheckTests({required FutureOr<void> Function() appMain, required List<String> flows, String? appPackage, Duration startup = const Duration(seconds: 60)}) {
   NetworkWatch.appPackage = appPackage;
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -34,10 +39,16 @@ void flowcheckTests({required FutureOr<void> Function() appMain, required List<S
     final flow = UiFlow.parse(src);
     final thisFlow = flowIndex;
     testWidgets('flowcheck: ${flow.name}', (tester) async {
-      // The CLI turns this marker into a "flow i/n: name" line before the steps print.
+      // The CLI turns this marker into a "flow i/n: name" line before the steps
+      // print. With per-flow invocations the index and total come from the CLI.
+      final idx = _envFlowIndex > 0 ? _envFlowIndex : thisFlow;
+      final total = _envFlowTotal > 0 ? _envFlowTotal : flows.length;
       // ignore: avoid_print
-      print('FLOWCHECK_FLOW $thisFlow/${flows.length} ${flow.name}');
-      final win = flow.settings.window;
+      print('FLOWCHECK_FLOW $idx/$total ${flow.name}');
+      // flowcheck is mobile-first: on hosts with no phone screen (headless,
+      // desktop) every flow runs in a phone-sized window unless it sets its
+      // own `window`. Real phones keep their real screen.
+      final win = flow.settings.window ?? ((Platform.isAndroid || Platform.isIOS) ? null : (390.0, 844.0));
       if (win != null) {
         // A phone-sized window for hosts that have none (headless runs, desktop).
         final dpr = flow.settings.windowDpr ?? tester.view.devicePixelRatio;
