@@ -186,6 +186,8 @@ Options: `-d <device>`, `--entry <file>` (the file whose `main()` starts the app
 
 Exit code is 0 when every step passed, so it drops straight into CI.
 
+While it works, flowcheck says what it is doing: dim phase lines while the app builds and installs, then a section per flow with one aligned row per step (✓ passed, ▲ warnings, ✗ failed), an aligned summary table at the end, and a heartbeat with the elapsed time during long silent stretches (a first build can take many minutes). Colors fall back to plain ASCII on consoles that cannot show them. The full raw output always lands in `flutter_output.log` under `--out` (default `flowcheck_report/`).
+
 ---
 
 ## The report
