@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 
 import '../../report/junit_writer.dart';
 import '../flow_files.dart';
 import '../generator.dart';
 import '../index_page.dart';
+import '../run_printer.dart';
 import '../project.dart';
 import '../video.dart';
 import 'command.dart';
@@ -90,9 +92,10 @@ class RunCommand implements CliCommand {
         for (final d in defines) '--dart-define=$d',
       ];
     }
-    stdout.writeln('flowcheck · ${paths.length} flow(s) · ${device ?? 'default device'}');
+    final printer = RunPrinter();
+    stdout.writeln(printer.banner(paths.length, device ?? 'default device'));
     _raw = File('$outAbs/flutter_output.log').openWrite();
-    final code = await _flutter(cmd);
+    final code = await _flutter(cmd, '$outAbs/flutter_output.log', printer);
     await _raw!.flush();
     await _raw!.close();
 
@@ -110,12 +113,14 @@ class RunCommand implements CliCommand {
     }
     File('${out.path}/index.html').writeAsStringSync(indexPage(reports));
     File('${out.path}/junit.xml').writeAsStringSync(junitFromJson(reports));
+    reports.sort((a, b) => '${a['flow']}'.compareTo('${b['flow']}'));
     var failed = 0;
     for (final r in reports) {
-      failed += r['failed'] as int;
-      stdout.writeln('${r['failed'] == 0 ? '✅' : '❌'} ${r['flow']}: ${r['passed']} passed · ${r['warned']} warnings · ${r['failed']} failed · ${r['skipped']} skipped');
+      failed += (r['failed'] as num).toInt();
     }
-    stdout.writeln('report: ${out.path}/index.html');
+    for (final l in summaryLines(printer.term, reports, '${out.path}/index.html')) {
+      stdout.writeln(l);
+    }
     if (a.flag('open')) _open('${out.path}/index.html');
     if (failed == 0 && code != 0) {
       stderr.writeln('every step passed, but flutter exited with $code (full output: $outAbs/flutter_output.log). Its last lines:');
@@ -148,27 +153,34 @@ class RunCommand implements CliCommand {
     return out;
   }
 
-  Future<int> _flutter(List<String> cmd) async {
+  Future<int> _flutter(List<String> cmd, String logPath, RunPrinter printer) async {
     final proc = await Process.start(Project.flutter, cmd, runInShell: Platform.isWindows);
     var inError = false;
+    void say(String l) {
+      stdout.writeln(l);
+      printer.markPrinted();
+    }
     void line(String l) {
       _raw?.writeln(l);
       _tail.add(l);
       if (_tail.length > 40) _tail.removeAt(0);
-      final i = l.indexOf('FLOWCHECK ');
-      if (i >= 0) {
-        stdout.writeln(l.substring(i + 10));
-        return;
-      }
-      if (l.contains('FLOWCHECK_DONE')) return;
+      final shown = printer.line(l);
+      if (shown != null) say(shown);
       if (l.contains('EXCEPTION CAUGHT')) inError = true;
-      if (inError || l.contains('Error:') || l.contains('error:')) stdout.writeln(l);
+      if (inError || l.contains('Error:') || l.contains('error:')) say(l);
       if (inError && l.startsWith('════') && !l.contains('EXCEPTION')) inError = false;
     }
 
     final o = proc.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(line).asFuture<void>();
     final e = proc.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen(line).asFuture<void>();
+    // A heartbeat while flutter prints nothing (a long first Gradle/Xcode build,
+    // a slow install), so a silent screen never reads as a hang.
+    final tick = Timer.periodic(const Duration(seconds: 5), (_) {
+      final beat = printer.heartbeat(logPath);
+      if (beat != null) say(beat);
+    });
     final code = await proc.exitCode;
+    tick.cancel();
     await Future.wait([o, e]);
     return code;
   }
