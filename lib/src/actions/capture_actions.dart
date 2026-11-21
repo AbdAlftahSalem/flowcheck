@@ -46,19 +46,11 @@ class CheckAction extends FlowAction {
     final view = ctx.tester.view;
     final dpr = view.devicePixelRatio;
     final original = view.physicalSize;
-    // The app's own language, captured then pinned before any variant runs.
-    // Every platformDispatcher test value (size, text scale, brightness,
-    // locale) rebuilds the app, and an app that re-resolves its language on
-    // rebuild would jump to the host's language (a headless host is English)
-    // and stay there for the rest of the flow. The locale variants still
-    // override the pin per pass.
-    Locale? appLocale;
+    // Never touch the locale test value outside explicit locale variants:
+    // setting or clearing it notifies the app of a "system language change",
+    // and apps that follow it (GetX and friends) jump to the host's language
+    // for the rest of the flow.
     final pd = ctx.tester.platformDispatcher;
-    final anyText = find.byType(Text);
-    if (anyText.evaluate().isNotEmpty) {
-      appLocale = Localizations.localeOf(ctx.tester.element(anyText.first));
-      pd.localesTestValue = [appLocale];
-    }
     try {
       for (final size in m.sizes) {
         final label = '${size.$1.round()}×${size.$2.round()}';
@@ -89,13 +81,7 @@ class CheckAction extends FlowAction {
       view.physicalSize = original;
       if (m.textScales.isNotEmpty) pd.clearTextScaleFactorTestValue();
       if (m.themes.isNotEmpty) pd.clearPlatformBrightnessTestValue();
-      // Not clearLocalesTestValue: the pinned app language stays for the rest
-      // of the flow, so later rebuilds keep it too.
-      if (appLocale != null) {
-        pd.localesTestValue = [appLocale];
-      } else if (m.locales.isNotEmpty) {
-        pd.clearLocalesTestValue();
-      }
+      if (m.locales.isNotEmpty) pd.clearLocalesTestValue();
       await ctx.settle(400);
       ctx.errors.drain();
     }
