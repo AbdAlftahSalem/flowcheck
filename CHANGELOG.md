@@ -1,6 +1,6 @@
 ## Unreleased
 
-- Live progress while a run is working: friendly phase lines (building the app, installing, connecting, one line per flow) and a heartbeat with the elapsed time during long silent stretches, so a first Gradle build no longer looks frozen. The full raw log is still in `flowcheck_report/flutter_output.log`.
+- The run's terminal output is now tidy and live: a header line, dim phase lines while the app builds and installs, a bold section per flow with one aligned row per step (green ✓, yellow ▲, red ✗, dim –), an aligned summary table, a final counts line, and a heartbeat with the elapsed time during long silent stretches, so a first Gradle build no longer looks frozen. Colors and glyphs fall back to plain ASCII where the console cannot show them (old Windows consoles, piped output). The full raw log is still in `flowcheck_report/flutter_output.log`.
 - Works with Cupertino apps: startup no longer waits 60 s for a Material `Scaffold`, `CupertinoActivityIndicator` counts as a loader, `CupertinoTextField` is found by its placeholder.
 - New flow setting `loader_types` for the app's own loaders (skeletons, shimmers, custom spinners).
 - New `run` options `--entry <file>` (another entry file such as `lib/main_dev.dart`) and `--flavor <name>`.
