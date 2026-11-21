@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import '../engine/step_context.dart';
 import '../model/step_spec.dart';
 import 'action.dart';
+import 'scroll_actions.dart';
 
 class TapAction extends FlowAction {
   const TapAction();
@@ -14,7 +16,20 @@ class TapAction extends FlowAction {
   Future<void> run(StepContext ctx, StepSpec s) async {
     final x = s.field<num>('x'), y = s.field<num>('y');
     if (x != null && y != null) return ctx.tapAt(Offset(x.toDouble(), y.toDouble()));
-    final f = await ctx.locator.waitFor(s.target, timeoutMs: ctx.timeoutFor(s), preferButtons: true, onTick: ctx.recorder.tick);
+    Finder f;
+    try {
+      f = await ctx.locator.waitFor(s.target, timeoutMs: ctx.timeoutFor(s), preferButtons: true, onTick: ctx.recorder.tick);
+    } catch (notOnScreen) {
+      // A user scrolls to reach what they tap: look deeper in the page
+      // before giving up. Screens with nothing scrollable keep the
+      // original "not found" error.
+      try {
+        await const ScrollUntilAction().run(ctx, s);
+      } catch (_) {
+        throw notOnScreen;
+      }
+      f = await ctx.locator.waitFor(s.target, timeoutMs: 2000, preferButtons: true, onTick: ctx.recorder.tick);
+    }
     await ctx.tapAt(ctx.tester.getCenter(f));
   }
 }
