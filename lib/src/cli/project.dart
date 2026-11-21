@@ -27,4 +27,31 @@ class Project {
       ];
 
   static String get flutter => Platform.isWindows ? 'flutter.bat' : 'flutter';
+
+  /// The Android applicationId, for clearing the app's data between flows.
+  String? androidApplicationId() {
+    for (final f in [File('${dir.path}/android/app/build.gradle.kts'), File('${dir.path}/android/app/build.gradle')]) {
+      if (!f.existsSync()) continue;
+      final m = RegExp('applicationId\\s*=?\\s*"([^"]+)"').firstMatch(f.readAsStringSync());
+      if (m != null) return m.group(1);
+    }
+    final manifest = File('${dir.path}/android/app/src/main/AndroidManifest.xml');
+    if (manifest.existsSync()) {
+      final m = RegExp('package="([^"]+)"').firstMatch(manifest.readAsStringSync());
+      if (m != null) return m.group(1);
+    }
+    return null;
+  }
+
+  /// The adb that flutter itself uses, or plain `adb` when only PATH has it.
+  static String get adb {
+    for (final v in ['ANDROID_SDK_ROOT', 'ANDROID_HOME']) {
+      final root = Platform.environment[v];
+      if (root == null || root.isEmpty) continue;
+      final exe = Platform.isWindows ? 'adb.exe' : 'adb';
+      final p = '$root${Platform.pathSeparator}platform-tools${Platform.pathSeparator}$exe';
+      if (File(p).existsSync()) return p;
+    }
+    return 'adb';
+  }
 }
