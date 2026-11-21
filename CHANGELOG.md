@@ -1,5 +1,12 @@
 ## Unreleased
 
+- Every flow now runs on a fresh app: one invocation per flow, and on Android the app's data is cleared first (`adb pm clear`), so no flow sees another flow's login or drafts. `--chain` keeps the old continue-from-each-other behavior.
+- New device `-d vm`: run headless on the Flutter tester, no emulator or phone needed (CI).
+- The run view survives real phones: the `I/flutter` echo is stripped, flutter's own test chatter is filtered, each phase prints once, and step problems get one dim sub-row each.
+- Headless runs fake the startup storage plugins (secure storage, shared preferences, path_provider in memory) so apps that read tokens at startup run without a device.
+- Flows run in a phone-sized window on hosts with no phone screen (headless, desktop) unless they set `window`.
+- Check variants restore exactly what they changed and keep the app's current language pinned for the flow. Note: apps that re-read the engine's real locale on rebuild (GetX apps without a locked locale) still flip to the host language after any re-render; put `check` steps last in a flow, or split them into their own flow.
+
 - The run's terminal output is now tidy and live: a header line, dim phase lines while the app builds and installs, a bold section per flow with one aligned row per step (green ✓, yellow ▲, red ✗, dim –), an aligned summary table, a final counts line, and a heartbeat with the elapsed time during long silent stretches, so a first Gradle build no longer looks frozen. Colors and glyphs fall back to plain ASCII where the console cannot show them (old Windows consoles, piped output). The full raw log is still in `flowcheck_report/flutter_output.log`.
 - Works with Cupertino apps: startup no longer waits 60 s for a Material `Scaffold`, `CupertinoActivityIndicator` counts as a loader, `CupertinoTextField` is found by its placeholder.
 - New flow setting `loader_types` for the app's own loaders (skeletons, shimmers, custom spinners).
