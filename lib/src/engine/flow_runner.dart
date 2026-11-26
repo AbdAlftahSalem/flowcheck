@@ -176,6 +176,7 @@ class FlowRunner implements StepContext {
     report.device['platform'] = kIsWeb ? 'web' : Platform.operatingSystem;
     await device.install();
     errors.onMissingPlugin = device.stubChannel;
+    NetworkWatch.current?.condition = const NetCondition();
     errors.countMissingPlugins = flow.settings.missingPluginIsWarning;
     try {
       for (final s in flow.steps) {
@@ -187,6 +188,7 @@ class FlowRunner implements StepContext {
         }
       }
     } finally {
+      NetworkWatch.current?.condition = const NetCondition();
       device.dispose();
       taps.dispose();
       errors.uninstall();

@@ -5,6 +5,7 @@ import 'control_actions.dart';
 import 'device_actions.dart';
 import 'expect_actions.dart';
 import 'navigation_actions.dart';
+import 'network_actions.dart';
 import 'scroll_actions.dart';
 import 'text_actions.dart';
 import 'touch_actions.dart';
@@ -20,7 +21,7 @@ class ActionRegistry {
       BackAction(),
       WaitAction(), WaitUntilAction(), SetAction(), RepeatAction(), IfAction(), LogAction(),
       CheckAction(), ScreenshotAction(),
-      SetDeviceAction(),
+      SetDeviceAction(), NetworkAction(),
       ExploreAction(),
     ])
       a.name: a,

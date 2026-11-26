@@ -44,6 +44,15 @@ class NetworkWatch extends HttpOverrides {
   /// The app's package name, so a request can name the app line that sent it.
   static String? appPackage;
 
+  /// What the phone's connection is like now (see [NetCondition]).
+  NetCondition condition = const NetCondition();
+
+  NetCondition conditionFor(Uri? url) {
+    final c = condition;
+    if (c.only == null || url == null) return c;
+    return url.toString().contains(c.only!) ? c : const NetCondition();
+  }
+
   /// When the current step began (set by the runner), so each request says how
   /// far into the step it was sent.
   DateTime stepStarted = DateTime.now();
@@ -112,9 +121,20 @@ class _WatchedClient implements HttpClient {
   final HttpClient _c;
   final NetworkWatch _w;
 
-  Future<HttpClientRequest> _track(Future<HttpClientRequest> open, [String method = 'GET', Uri? url]) {
+  Future<HttpClientRequest> _track(Future<HttpClientRequest> Function() openNow, [String method = 'GET', Uri? url]) {
     final call = url == null ? null : _w._start(method, url);
     if (call == null) _w._startNoUrl();
+    final cond = _w.conditionFor(url);
+    Future<HttpClientRequest> open;
+    if (cond.offline) {
+      call?.offline = true;
+      open = Future<HttpClientRequest>.delayed(
+          const Duration(milliseconds: 50), () => throw SocketException('flowcheck: the phone is offline', address: null));
+    } else if (cond.delayMs > 0) {
+      open = Future<void>.delayed(Duration(milliseconds: cond.delayMs)).then((_) => openNow());
+    } else {
+      open = openNow();
+    }
     return open.then((req) {
       req.done.then((res) => _w._end(call, res.statusCode), onError: (_) => _w._end(call));
       return req;
@@ -125,33 +145,33 @@ class _WatchedClient implements HttpClient {
   }
 
   @override
-  Future<HttpClientRequest> open(String method, String host, int port, String path) => _track(_c.open(method, host, port, path), method, Uri(scheme: 'http', host: host, port: port, path: path));
+  Future<HttpClientRequest> open(String method, String host, int port, String path) => _track(() => _c.open(method, host, port, path), method, Uri(scheme: 'http', host: host, port: port, path: path));
   @override
-  Future<HttpClientRequest> openUrl(String method, Uri url) => _track(_c.openUrl(method, url), method, url);
+  Future<HttpClientRequest> openUrl(String method, Uri url) => _track(() => _c.openUrl(method, url), method, url);
   @override
-  Future<HttpClientRequest> get(String host, int port, String path) => _track(_c.get(host, port, path));
+  Future<HttpClientRequest> get(String host, int port, String path) => _track(() => _c.get(host, port, path));
   @override
-  Future<HttpClientRequest> getUrl(Uri url) => _track(_c.getUrl(url), 'GET', url);
+  Future<HttpClientRequest> getUrl(Uri url) => _track(() => _c.getUrl(url), 'GET', url);
   @override
-  Future<HttpClientRequest> post(String host, int port, String path) => _track(_c.post(host, port, path));
+  Future<HttpClientRequest> post(String host, int port, String path) => _track(() => _c.post(host, port, path));
   @override
-  Future<HttpClientRequest> postUrl(Uri url) => _track(_c.postUrl(url), 'POST', url);
+  Future<HttpClientRequest> postUrl(Uri url) => _track(() => _c.postUrl(url), 'POST', url);
   @override
-  Future<HttpClientRequest> put(String host, int port, String path) => _track(_c.put(host, port, path));
+  Future<HttpClientRequest> put(String host, int port, String path) => _track(() => _c.put(host, port, path));
   @override
-  Future<HttpClientRequest> putUrl(Uri url) => _track(_c.putUrl(url), 'PUT', url);
+  Future<HttpClientRequest> putUrl(Uri url) => _track(() => _c.putUrl(url), 'PUT', url);
   @override
-  Future<HttpClientRequest> delete(String host, int port, String path) => _track(_c.delete(host, port, path));
+  Future<HttpClientRequest> delete(String host, int port, String path) => _track(() => _c.delete(host, port, path));
   @override
-  Future<HttpClientRequest> deleteUrl(Uri url) => _track(_c.deleteUrl(url), 'DELETE', url);
+  Future<HttpClientRequest> deleteUrl(Uri url) => _track(() => _c.deleteUrl(url), 'DELETE', url);
   @override
-  Future<HttpClientRequest> patch(String host, int port, String path) => _track(_c.patch(host, port, path));
+  Future<HttpClientRequest> patch(String host, int port, String path) => _track(() => _c.patch(host, port, path));
   @override
-  Future<HttpClientRequest> patchUrl(Uri url) => _track(_c.patchUrl(url), 'PATCH', url);
+  Future<HttpClientRequest> patchUrl(Uri url) => _track(() => _c.patchUrl(url), 'PATCH', url);
   @override
-  Future<HttpClientRequest> head(String host, int port, String path) => _track(_c.head(host, port, path));
+  Future<HttpClientRequest> head(String host, int port, String path) => _track(() => _c.head(host, port, path));
   @override
-  Future<HttpClientRequest> headUrl(Uri url) => _track(_c.headUrl(url), 'HEAD', url);
+  Future<HttpClientRequest> headUrl(Uri url) => _track(() => _c.headUrl(url), 'HEAD', url);
 
   @override
   bool get autoUncompress => _c.autoUncompress;
@@ -202,6 +222,9 @@ class NetCall {
   int? status;
   int? ms;
 
+  /// Sent while the phone was offline (it never left the phone).
+  bool offline = false;
+
   /// Milliseconds after the step began.
   int? atMs;
 
@@ -217,5 +240,21 @@ class NetCall {
         if (ms != null) 'ms': ms,
         if (caller != null) 'from': caller,
         if (atMs != null) 'at': atMs,
+        if (offline) 'offline': true,
       };
+}
+
+/// The phone's connection during a flow: normal, offline, or slow.
+///
+///   {"network": "offline"}                          every request fails like no signal
+///   {"network": "slow", "delay_ms": 3000}           every request waits 3 s first
+///   {"network": "offline", "only": "/payments"}     only matching URLs
+///   {"network": "normal"}
+class NetCondition {
+  const NetCondition({this.offline = false, this.delayMs = 0, this.only});
+  final bool offline;
+  final int delayMs;
+  final String? only;
+
+  String get label => offline ? 'offline' : (delayMs > 0 ? 'slow (+${delayMs}ms)' : 'normal');
 }

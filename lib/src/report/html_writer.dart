@@ -64,13 +64,16 @@ footer{color:var(--mut);text-align:center;font-size:12px;padding:24px}
       b.writeln('<div class="dev" dir="auto">📱 ${esc(d)}</div>');
     }
     if (s.waitedForDataMs > 0) b.writeln('<div class="net-wait">⏳ waited ${s.waitedForDataMs} ms for data</div>');
+    if (s.visualChange != null) b.writeln('<div class="net-wait">🖼️ visual change: ${s.visualChange!.toStringAsFixed(2)}% vs baseline</div>');
     if (s.network.isNotEmpty) {
       b.writeln('<details class="net"><summary>🌐 ${s.network.length} API request(s)</summary><table>');
       for (final n in s.network) {
         final st = n['status'];
-        final bad = st is int && st >= 400;
+        final offline = n['offline'] == true;
+        final bad = offline || (st is int && st >= 400);
+        final statusLabel = offline ? 'offline' : '${st ?? '…'}';
         b.writeln('<tr class="${bad ? 'bad' : ''}"><td>+${n['at'] ?? '?'}ms</td><td>${esc('${n['method']}')}</td><td dir="ltr">${esc('${n['path']}${n['query'] ?? ''}')}</td>'
-            '<td>${st ?? '…'}</td><td>${n['ms'] ?? '…'} ms</td></tr>');
+            '<td>$statusLabel</td><td>${n['ms'] ?? '…'} ms</td></tr>');
       }
       b.writeln('</table></details>');
     }

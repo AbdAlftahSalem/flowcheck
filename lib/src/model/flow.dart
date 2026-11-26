@@ -192,7 +192,7 @@ class FlowParser {
   static const actions = <String>{
     'tap', 'double_tap', 'long_press', 'enter_text', 'clear_text', 'expect', 'expect_gone', 'expect_count',
     'wait', 'wait_until', 'scroll', 'scroll_until', 'swipe', 'drag', 'pull_to_refresh', 'back', 'dismiss_keyboard',
-    'check', 'screenshot', 'explore', 'set_device', 'set', 'repeat', 'if', 'log',
+    'check', 'screenshot', 'explore', 'set_device', 'network', 'set', 'repeat', 'if', 'log',
   };
 
   static UiFlow parse(Map<String, dynamic> j) {
