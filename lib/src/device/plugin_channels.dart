@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +26,7 @@ class PluginChannels {
     final s = _settings();
     _installScanner();
     _installStorage();
+    _installAudioRecorder();
     if (s.touchesPermissions) _on(_permissionChannel, _permissions);
     if (s.location != null || s.touchesPermissions) {
       for (final c in _geoChannels) {
@@ -200,6 +202,119 @@ class PluginChannels {
     }
   }
 
+
+  // record (fake microphone / audio recording) -------------------------------
+
+  static const _recordChannel = 'com.llfbandit.record/messages';
+  bool _recording = false;
+  bool _paused = false;
+  String? _recordedPath;
+
+  /// Generates a small valid PCM 16-bit mono WAV file of silence.
+  static Uint8List silentWav({int durationMs = 100, int sampleRate = 8000}) {
+    final numSamples = (sampleRate * durationMs) ~/ 1000;
+    final dataSize = numSamples * 2;
+    final bytes = ByteData(44 + dataSize);
+    void ascii(int offset, String s) {
+      for (var i = 0; i < s.length; i++) {
+        bytes.setUint8(offset + i, s.codeUnitAt(i));
+      }
+    }
+
+    ascii(0, 'RIFF');
+    bytes.setUint32(4, 36 + dataSize, Endian.little);
+    ascii(8, 'WAVE');
+    ascii(12, 'fmt ');
+    bytes.setUint32(16, 16, Endian.little); // PCM chunk size
+    bytes.setUint16(20, 1, Endian.little); // PCM format
+    bytes.setUint16(22, 1, Endian.little); // mono
+    bytes.setUint32(24, sampleRate, Endian.little);
+    bytes.setUint32(28, sampleRate * 2, Endian.little); // byte rate
+    bytes.setUint16(32, 2, Endian.little); // block align
+    bytes.setUint16(34, 16, Endian.little); // bits per sample
+    ascii(36, 'data');
+    bytes.setUint32(40, dataSize, Endian.little);
+    return bytes.buffer.asUint8List();
+  }
+
+  /// Answers the `record` plugin channel so apps checking mic permission,
+  /// starting/stopping audio recording, or reading amplitude work without real
+  /// microphone hardware.
+  void _installAudioRecorder() {
+    if (_installed.contains(_recordChannel) || _settings().channels.containsKey(_recordChannel)) return;
+    _on(_recordChannel, (call) async {
+      final args = call.arguments is Map ? call.arguments as Map : const <Object?, Object?>{};
+      final granted = _settings().answerFor('microphone') == PermissionAnswer.grant;
+      switch (call.method) {
+        case 'create':
+          return null;
+        case 'hasPermission':
+          onCall('microphone permission asked → ${granted ? 'granted' : 'denied'}');
+          return granted;
+        case 'start':
+          if (!granted) {
+            onCall('audio recording blocked (microphone permission denied)');
+            throw PlatformException(code: 'PERMISSION_DENIED', message: 'microphone permission denied by the flow');
+          }
+          final requestedPath = args['path'] as String?;
+          final ext = _audioExt(_settings().audioName);
+          final targetPath = (requestedPath != null && requestedPath.isNotEmpty)
+              ? requestedPath
+              : '${Directory.systemTemp.path}/flowcheck_audio_${DateTime.now().microsecondsSinceEpoch}$ext';
+          final file = File(targetPath);
+          file.parent.createSync(recursive: true);
+          file.writeAsBytesSync(_settings().audio ?? silentWav());
+          _recordedPath = file.path;
+          _recording = true;
+          _paused = false;
+          onCall('audio recording started (${_settings().audio != null ? _settings().audioName ?? 'fixture' : 'silent wav'})');
+          return null;
+        case 'stop':
+          _recording = false;
+          _paused = false;
+          final path = _recordedPath;
+          onCall('audio recording stopped');
+          return path;
+        case 'cancel':
+          _recording = false;
+          _paused = false;
+          _recordedPath = null;
+          onCall('audio recording cancelled');
+          return null;
+        case 'pause':
+          _paused = true;
+          return null;
+        case 'resume':
+          _paused = false;
+          return null;
+        case 'isRecording':
+          return _recording;
+        case 'isPaused':
+          return _paused;
+        case 'getAmplitude':
+          return {'current': _recording && !_paused ? -18.0 : -160.0, 'max': -12.0};
+        case 'isEncoderSupported':
+          return true;
+        case 'listInputDevices':
+          return [
+            {'id': 'flowcheck_mic', 'label': 'Flowcheck Fake Microphone'},
+          ];
+        case 'dispose':
+          _recording = false;
+          _paused = false;
+          return null;
+      }
+      return null;
+    });
+  }
+
+  static String _audioExt(String? name) {
+    if (name == null || !name.contains('.')) return '.wav';
+    final dot = name.lastIndexOf('.');
+    final ext = name.substring(dot);
+    return ext.length <= 6 ? ext : '.wav';
+  }
+
   // permission_handler -------------------------------------------------------
 
   static const _permissionChannel = 'flutter.baseflow.com/permissions/methods';
@@ -213,6 +328,8 @@ class PluginChannels {
     23: 'system_alert_window', 24: 'request_install_packages', 25: 'app_tracking_transparency', 26: 'critical_alerts',
     27: 'access_notification_policy', 28: 'bluetooth_scan', 29: 'bluetooth_advertise', 30: 'bluetooth_connect',
     31: 'nearby_wifi_devices', 32: 'videos', 33: 'audio', 34: 'schedule_exact_alarm',
+    35: 'sensors_always', 36: 'calendar_write_only', 37: 'calendar_full_access',
+    38: 'assistant', 39: 'background_refresh', 40: 'access_local_network',
   };
 
   int _status(int p) {

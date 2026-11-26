@@ -44,6 +44,12 @@ class FlowFiles {
             orElse: () => throw FormatException('device image not found: $rel (looked next to the flow and in the project)'));
         d['image'] = {'base64': base64Encode(file.readAsBytesSync()), 'name': rel};
       }
+      if (d is Map && d['audio'] is String) {
+        final rel = d['audio'] as String;
+        final file = [File('$dir/$rel'), File(rel)].firstWhere((x) => x.existsSync(),
+            orElse: () => throw FormatException('device audio not found: $rel (looked next to the flow and in the project)'));
+        d['audio'] = {'base64': base64Encode(file.readAsBytesSync()), 'name': rel};
+      }
     }
     for (final v in node.values) {
       if (v is List || v is Map) _inlineImages(v, dir);

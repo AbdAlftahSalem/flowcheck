@@ -19,6 +19,8 @@ class DeviceSettings {
     this.defaultPermission,
     this.image,
     this.imageCancel = false,
+    this.audio,
+    this.audioName,
     this.location,
     this.channels = const {},
   });
@@ -35,6 +37,13 @@ class DeviceSettings {
   /// The picker returns nothing, as if the user closed it.
   final bool imageCancel;
 
+  /// Audio bytes returned when the app records from the fake microphone.
+  /// Null: a tiny valid silent WAV file is generated automatically.
+  final List<int>? audio;
+
+  /// Optional filename/extension for [audio] (defaults to .wav).
+  final String? audioName;
+
   final ({double lat, double lng})? location;
 
   /// Any other plugin: channel → method → value it answers.
@@ -42,6 +51,7 @@ class DeviceSettings {
 
   bool get touchesPermissions => defaultPermission != null || permissions.isNotEmpty;
   bool get touchesPicker => image != null || imageCancel;
+  bool get touchesAudio => audio != null || permissions.containsKey('microphone') || defaultPermission != null;
 
   PermissionAnswer answerFor(String permission) => permissions[permission] ?? defaultPermission ?? PermissionAnswer.grant;
 
@@ -61,12 +71,15 @@ class DeviceSettings {
       });
     }
     final img = j['image'];
+    final aud = j['audio'];
     final loc = j['location'];
     return DeviceSettings(
       permissions: perms,
       defaultPermission: all,
       image: img is Map && img['base64'] is String ? _b64(img['base64'] as String) : null,
       imageCancel: img == 'cancel' || img == false,
+      audio: aud is Map && aud['base64'] is String ? _b64(aud['base64'] as String) : null,
+      audioName: aud is Map && aud['name'] is String ? aud['name'] as String : null,
       location: loc is Map ? (lat: (loc['lat'] as num).toDouble(), lng: (loc['lng'] as num).toDouble()) : null,
       channels: {
         if (j['channels'] is Map)
@@ -81,6 +94,8 @@ class DeviceSettings {
         defaultPermission: over.defaultPermission ?? defaultPermission,
         image: over.touchesPicker ? over.image : image,
         imageCancel: over.touchesPicker ? over.imageCancel : imageCancel,
+        audio: over.audio ?? audio,
+        audioName: over.audioName ?? audioName,
         location: over.location ?? location,
         channels: {...channels, ...over.channels},
       );
