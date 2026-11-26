@@ -1,4 +1,11 @@
-## Unreleased
+## 0.4.0
+
+- **Offline and slow network simulation** (`network` action): `{"network": "offline"}`, `{"network": "slow", "delay_ms": 3000}`, optional `"only": "/orders"` substring filter, and `{"network": "normal"}`. Offline requests throw `SocketException` and display cleanly as `offline` in the HTML report.
+- **Accessibility checks**: WCAG text contrast (`text_contrast`) and unlabeled interactive controls (`unlabeled_button`), enabled per step (`{"check": "screen", "accessibility": true}`) or flow-wide (`"accessibility": true`).
+- **Interactive CLI device & emulator picker**: new `flowcheck devices` command (with `--json`) and `--pick` flag on `run` (plus automatic prompt when `-d` is omitted in an interactive terminal with multiple targets). Discovers connected phones, running emulators/simulators, desktop, web, and unlaunched emulators (deduplicated), with arrow-key (`↑`/`↓`, `j`/`k`) selection, numbered fallback for legacy consoles, and automatic launch-and-wait for unlaunched emulators.
+- **Fake microphone & audio recording**: `device.audio` fixture inlining (or auto-generated silent WAV fallback) and `com.llfbandit.record/messages` stub respecting `microphone` permission.
+- **Complete JSON schema (`flowcheck schema`)**: covers every v0.4 action and setting (`network`, `accessibility`, `baseline`, `window`, `loader_types`, `tappable_types`, `page_types`, `device.audio`, `check_matrix.themes`/`locales`, etc.).
+- **Fixes from code review**: fixed `shared_preferences` mock to handle typed setters (`setBool`/`setInt`/`setDouble`/`setString`/`setStringList`) and `getAllWithParameters`/`clearWithParameters`; fixed ANSI column alignment in `summaryLines()`; fixed `--chain` flow numbering and report sorting before HTML/JUnit write; fixed `DeviceSim` lifecycle so startup install never leaks `FakeImagePicker`; supported Groovy single-quoted `applicationId` and guarded `adb pm clear` against non-Android targets and uninstalled apps; removed unnecessary imports.
 
 - Every flow now runs on a fresh app: one invocation per flow, and on Android the app's data is cleared first (`adb pm clear`), so no flow sees another flow's login or drafts. `--chain` keeps the old continue-from-each-other behavior.
 - New device `-d vm`: run headless on the Flutter tester, no emulator or phone needed (CI).

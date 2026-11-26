@@ -2,12 +2,13 @@
 
 A small profile-page app with the things that usually make UI tests hard: a camera
 button, a permission dialog, the device location, and light/dark/Arabic layouts.
-Two ready flow files drive it:
+Three ready flow files drive it:
 
 | Flow | What it shows |
 |---|---|
 | `flowcheck/camera_and_location.json` | fake permissions, fake camera photo, fake location, "user denies" and "user cancels" cases |
 | `flowcheck/themes_and_rtl.json` | the same screen in light, dark, Arabic (RTL) and English, with baseline screenshot comparison |
+| `flowcheck/network_and_a11y.json` | offline network simulation and WCAG accessibility checks (contrast and button labels) |
 
 ## Run a flow
 

@@ -163,7 +163,8 @@ The same screen is re-laid-out at each size and font scale, without restarting t
 | `show_taps` | true | a blue ring on the phone screen itself where each tap lands, so you can follow the run live |
 | `slow_step_ms` | 8000 | slower steps get a `slow_step` warning |
 | `fail_on` | overflow, exception, image_error | problem kinds that fail a step |
-| `check_matrix` | none | default sizes / text scales for every `check` |
+| `check_matrix` | none | default sizes / text scales / themes / locales for every `check` |
+| `accessibility` | false | run WCAG text contrast (`text_contrast`) and unlabeled button (`unlabeled_button`) checks on every `check` |
 | `window` | host's | logical window size for headless/desktop runs: `[390, 844]` or `{"width": 390, "height": 844, "dpr": 3}`. Applied before the app starts |
 | `loader_types` | none | widget type names of your own loaders (`["SkeletonList"]`, a shimmer, a custom spinner). Material and Cupertino spinners are always known |
 | `tappable_types` | none | widget type names `explore` treats as buttons, for your own tappable widgets (built in: `InkWell`, `GestureDetector`, Material/Cupertino buttons, `ListTile`, FAB) |
@@ -178,11 +179,13 @@ The same screen is re-laid-out at each size and font scale, without restarting t
 dart run flowcheck run flowcheck/login.json -d emulator-5554
 dart run flowcheck run flowcheck/              # every .json in the folder (files starting with _ are skipped: use them for includes)
 dart run flowcheck run flowcheck/ -d linux     # desktop build, fastest loop
+dart run flowcheck run flowcheck/ --pick       # pick a phone, emulator, or desktop target with arrow keys
+dart run flowcheck devices                     # list connected devices and available emulators (--json)
 dart run flowcheck validate flowcheck/*.json   # check files without running
 dart run flowcheck schema                      # print the JSON schema
 ```
 
-Options: `-d <device>`, `--entry <file>` (the file whose `main()` starts the app, default `lib/main.dart`, e.g. `lib/main_dev.dart`), `--flavor <name>`, `--out <dir>`, `--dart-define K=V`, `--no-video`, `--keep-frames`, `--open`.
+Options: `-d <device>`, `--pick` (interactive arrow-key device/emulator picker; also opens automatically when `-d` is omitted in a terminal with multiple targets, and launches unlaunched emulators automatically), `--chain`, `--entry <file>` (the file whose `main()` starts the app, default `lib/main.dart`, e.g. `lib/main_dev.dart`), `--flavor <name>`, `--out <dir>`, `--dart-define K=V`, `--no-video`, `--keep-frames`, `--open`.
 
 Exit code is 0 when every step passed, so it drops straight into CI.
 
@@ -296,6 +299,7 @@ No system dialog ever opens during a run. The flow says what the phone answers:
 |---|---|
 | `permissions` | `"grant"`, `"deny"`, `"deny_forever"` for all, or per permission (`camera`, `microphone`, `location`, `photos`, `notification`, `storage`, …) — answers permission_handler and geolocator |
 | `image` | the file the camera and the gallery return (image_picker), or `"cancel"` for a user who backs out. The file is packed into the flow, so a phone run has it too |
+| `audio` | optional audio file returned by the fake microphone (`record` plugin channel `com.llfbandit.record/messages`); omit to auto-generate a valid silent WAV file |
 | `location` | the position geolocator returns |
 | `channels` | any other plugin: `{"channel.name": {"method": value}}`. Active before your `main()` runs, so plugins used at startup (secure storage, path_provider) can be faked too |
 
@@ -303,7 +307,7 @@ No system dialog ever opens during a run. The flow says what the phone answers:
 
 The `example/` app is a profile page with a camera button and a location button; `example/flowcheck/camera_and_location.json` runs all three cases on it.
 
-Tested: Linux desktop end to end; the example app builds for Android (`flutter build apk` passes) and Android/iOS use the same plugin interfaces, but a run on a real emulator/simulator has not happened yet. A fake microphone recording is not there yet (the microphone *permission* is).
+Tested: Linux desktop end to end (`camera_and_location`, `themes_and_rtl`, and `network_and_a11y` all pass with 0 warnings) plus unit/widget tests; the example app ships Android config, but physical Android/iOS devices and Windows raw terminal mode have not yet been verified on real hardware.
 
 
 ## Dark mode and right-to-left
@@ -339,11 +343,34 @@ dart run flowcheck run flowcheck/profile.json -d linux --update-baseline
 Commit the baseline folder so the whole team compares against the same pictures.
 Desktop runs only (a phone has no project folder).
 
+## Offline and slow network
+
+Test "no internet" screens, retry flows, and slow API states without changing the server:
+
+```json
+{"network": "offline"}
+{"tap": "Sync profile"}
+{"expect": "No internet connection"}
+{"network": "slow", "delay_ms": 3000, "only": "/orders"}
+{"network": "normal"}
+```
+
+Offline requests fail with a `SocketException` and show up as `offline` in the step's HTML network table.
+
+## Accessibility checks
+
+Run Flutter's WCAG contrast and screen-reader label guidelines on any screen:
+
+```json
+{"check": "screen", "accessibility": true}
+```
+
+Or enable it for every `check` step with `"accessibility": true` at the top of the flow. Reports `text_contrast` (below 4.5:1 / 3:1 large text) and `unlabeled_button` (tappable icons/controls missing a semantic label or tooltip).
+
 ## Tests of flowcheck itself
 
 ```
 flutter test
 ```
 
-runs the package's own tests: the flow parser, variables, targets, step results and
-the screenshot comparison.
+runs the package's own test suite (91 tests covering the flow parser, variables, targets, step results, baseline comparison, network conditions, accessibility checks, device/microphone mocks, CLI device picker, schema completeness, and HTML/JUnit/terminal writers).
