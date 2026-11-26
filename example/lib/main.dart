@@ -38,6 +38,22 @@ class _ProfilePageState extends State<ProfilePage> {
   String _location = 'unknown';
   String _note = '';
 
+  Future<void> _sync() async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+    try {
+      final req = await client.getUrl(Uri.parse('https://example.com/'));
+      final res = await req.close();
+      await res.drain<void>();
+      if (mounted) setState(() => _note = 'Synced (${res.statusCode})');
+    } on SocketException {
+      if (mounted) setState(() => _note = 'No internet connection');
+    } catch (_) {
+      if (mounted) setState(() => _note = 'Sync failed');
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   Future<void> _takePhoto() async {
     final status = await Permission.camera.request();
     setState(() => _camera = status.isGranted ? 'granted' : 'denied');
@@ -80,6 +96,8 @@ class _ProfilePageState extends State<ProfilePage> {
             FilledButton.icon(onPressed: _takePhoto, icon: const Icon(Icons.photo_camera), label: Text(tr(context, 'Take photo'))),
             const SizedBox(height: 8),
             OutlinedButton.icon(onPressed: _findMe, icon: const Icon(Icons.my_location), label: Text(tr(context, 'Find my location'))),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(onPressed: _sync, icon: const Icon(Icons.sync), label: Text(tr(context, 'Sync profile'))),
             const SizedBox(height: 20),
             ListTile(leading: const Icon(Icons.verified_user), title: Text(tr(context, 'Camera')), trailing: Text('camera: $_camera')),
             ListTile(leading: const Icon(Icons.place), title: Text(tr(context, 'Location')), trailing: Text(_location)),
@@ -99,6 +117,7 @@ String tr(BuildContext context, String en) {
     'Find my location': 'حدد موقعي',
     'Camera': 'الكاميرا',
     'Location': 'الموقع',
+    'Sync profile': 'مزامنة الملف',
   };
   return ar[en] ?? en;
 }

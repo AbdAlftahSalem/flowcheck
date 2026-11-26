@@ -1,0 +1,37 @@
+{
+  "name": "network_and_a11y",
+  "description": "Offline network handling and accessibility checks (contrast and button labels)",
+  "accessibility": true,
+  "steps": [
+    {
+      "expect": "My profile",
+      "note": "profile screen loaded"
+    },
+    {
+      "check": "screen",
+      "accessibility": true,
+      "note": "check contrast and button labels"
+    },
+    {
+      "network": "offline",
+      "note": "turn off network"
+    },
+    {
+      "tap": "Sync profile",
+      "note": "try syncing while offline"
+    },
+    {
+      "expect": "No internet connection",
+      "note": "app handles offline gracefully"
+    },
+    {
+      "network": "normal",
+      "note": "restore network"
+    },
+    {
+      "check": "screen",
+      "accessibility": true,
+      "note": "re-check screen after offline state"
+    }
+  ]
+}
