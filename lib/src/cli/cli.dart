@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'commands/command.dart';
+import 'commands/devices_command.dart';
 import 'commands/init_command.dart';
 import 'commands/run_command.dart';
 import 'commands/validate_command.dart';
@@ -8,7 +9,7 @@ import 'commands/schema_command.dart';
 
 /// `dart run flowcheck <command>`
 class FlowcheckCli {
-  final List<CliCommand> commands = [RunCommand(), InitCommand(), ValidateCommand(), SchemaCommand()];
+  final List<CliCommand> commands = [RunCommand(), DevicesCommand(), InitCommand(), ValidateCommand(), SchemaCommand()];
 
   Future<int> run(List<String> args) async {
     if (args.isEmpty || args.first == '-h' || args.first == '--help' || args.first == 'help') {

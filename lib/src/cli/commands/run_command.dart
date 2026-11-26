@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 
 import '../../report/junit_writer.dart';
+import '../device_picker.dart';
 import '../flow_files.dart';
 import '../generator.dart';
 import '../index_page.dart';
@@ -19,7 +20,8 @@ class RunCommand implements CliCommand {
   @override
   String get usage => '''usage: dart run flowcheck run <flow.json | folder>... [options]
 
-  -d, --device <id>     emulator-5554, a phone id, linux, windows, macos, vm (headless, CI) (default: flutter picks)
+  -d, --device <id>     emulator-5554, a phone id, linux, windows, macos, vm (headless, CI) (default: interactive picker or flutter)
+  --pick                pick a device or emulator interactively with arrow keys
   --out <dir>           report folder (default: flowcheck_report)
   --dart-define K=V     passed to the app (repeatable)
   --entry <file>        the file whose main() starts your app (default: lib/main.dart), e.g. lib/main_dev.dart
@@ -37,7 +39,7 @@ class RunCommand implements CliCommand {
   @override
   Future<int> run(List<String> raw) async {
     final a = Args(raw,
-        flags: {'no-video', 'keep-frames', 'open', 'help', 'update-baseline', 'chain'},
+        flags: {'no-video', 'keep-frames', 'open', 'help', 'update-baseline', 'chain', 'pick'},
         options: {'device', 'out', 'dart-define', 'entry', 'flavor'},
         short: {'-d': 'device', '-h': 'help'});
     if (a.flag('help')) {
@@ -64,7 +66,41 @@ class RunCommand implements CliCommand {
       }
     }
 
-    final device = a.option('device');
+    var device = a.option('device');
+    final interactive = stdin.hasTerminal && stdout.hasTerminal;
+    if (device == null && (a.flag('pick') || interactive)) {
+      final targets = await DevicePicker.discover();
+      if (a.flag('pick') && !interactive) {
+        stderr.writeln('--pick requires an interactive terminal. Available targets:');
+        for (final l in DevicePicker.formatTable(targets, term: const Term(ansi: false))) {
+          stderr.writeln(l);
+        }
+        return 64;
+      }
+      DeviceTarget? chosen;
+      if (a.flag('pick')) {
+        if (targets.isEmpty) {
+          stderr.writeln('no devices or emulators found (pass -d vm to run headless)');
+          return 1;
+        }
+        chosen = await DevicePicker.pick(targets);
+        if (chosen == null) {
+          stdout.writeln('cancelled.');
+          return 1;
+        }
+      } else if (targets.length > 1) {
+        chosen = await DevicePicker.pick(targets);
+        if (chosen == null) {
+          stdout.writeln('cancelled.');
+          return 1;
+        }
+      } else if (targets.length == 1) {
+        chosen = targets.first;
+      }
+      if (chosen != null) {
+        device = chosen.needsLaunch ? await DevicePicker.launchAndWait(chosen) : chosen.id;
+      }
+    }
     final onDesktop = device != null && _desktop.contains(device);
     final missing = project.missingDeps(driver: !onDesktop);
     if (missing.isNotEmpty) {
