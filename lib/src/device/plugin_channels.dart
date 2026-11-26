@@ -95,6 +95,12 @@ class PluginChannels {
   static final _prefs = <String, Object?>{};
   static String? _tmp;
 
+  /// Clears the in-memory storage backing secure_storage and shared_preferences.
+  static void resetStorage() {
+    _secureData.clear();
+    _prefs.clear();
+  }
+
   /// In-memory answers for the storage plugins apps read while starting
   /// (flutter_secure_storage, shared_preferences) and a temp folder for
   /// path_provider. A flowcheck run never touches the phone's real keystore:
@@ -104,12 +110,20 @@ class PluginChannels {
   void _installStorage() {
     if (!_installed.contains(_secureStorage)) {
       _on(_secureStorage, (call) async {
-        final key = (call.arguments as Map?)?['key'] as String?;
+        final args = call.arguments as Map?;
+        final key = args?['key'] as String?;
         switch (call.method) {
           case 'read':
             return _secureData[key];
           case 'write':
-            _secureData[key ?? ''] = (call.arguments as Map)['value'] as String? ?? '';
+            final val = args?['value'] as String?;
+            if (key != null) {
+              if (val == null) {
+                _secureData.remove(key);
+              } else {
+                _secureData[key] = val;
+              }
+            }
           case 'delete':
             _secureData.remove(key);
           case 'deleteAll':
@@ -118,6 +132,8 @@ class PluginChannels {
             return Map<String, String>.of(_secureData);
           case 'containsKey':
             return _secureData.containsKey(key);
+          case 'isProtectedDataAvailable':
+            return true;
         }
         return null;
       });
@@ -126,19 +142,40 @@ class PluginChannels {
       _on(_sharedPrefs, (call) async {
         final args = call.arguments as Map?;
         final key = args?['key'] as String?;
+        bool matchesFilter(String k) {
+          final prefix = args?['prefix'] as String?;
+          if (prefix != null && prefix.isNotEmpty && !k.startsWith(prefix)) return false;
+          final allow = (args?['allowList'] as List?)?.cast<String>().toSet();
+          if (allow != null && !allow.contains(k)) return false;
+          return true;
+        }
+
         switch (call.method) {
           case 'getAll':
-          case 'getAllWithPrefix':
             return Map<String, Object?>.of(_prefs);
+          case 'getAllWithPrefix':
+          case 'getAllWithParameters':
+            return {
+              for (final e in _prefs.entries)
+                if (matchesFilter(e.key)) e.key: e.value,
+            };
           case 'setValue':
-            _prefs[key ?? ''] = args?['value'];
+          case 'setBool':
+          case 'setInt':
+          case 'setDouble':
+          case 'setString':
+          case 'setStringList':
+            if (key != null) _prefs[key] = args?['value'];
             return true;
           case 'remove':
             _prefs.remove(key);
             return true;
           case 'clear':
-          case 'clearWithPrefix':
             _prefs.clear();
+            return true;
+          case 'clearWithPrefix':
+          case 'clearWithParameters':
+            _prefs.removeWhere((k, _) => matchesFilter(k));
             return true;
           case 'commit':
             return true;

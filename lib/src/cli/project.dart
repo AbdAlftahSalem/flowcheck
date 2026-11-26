@@ -32,7 +32,7 @@ class Project {
   String? androidApplicationId() {
     for (final f in [File('${dir.path}/android/app/build.gradle.kts'), File('${dir.path}/android/app/build.gradle')]) {
       if (!f.existsSync()) continue;
-      final m = RegExp('applicationId\\s*=?\\s*"([^"]+)"').firstMatch(f.readAsStringSync());
+      final m = RegExp(r'''applicationId\s*=?\s*["']([^"']+)["']''').firstMatch(f.readAsStringSync());
       if (m != null) return m.group(1);
     }
     final manifest = File('${dir.path}/android/app/src/main/AndroidManifest.xml');

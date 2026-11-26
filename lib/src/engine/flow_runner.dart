@@ -23,12 +23,12 @@ import 'vars.dart';
 
 /// Runs one [UiFlow] on the app that is already on screen and returns its report.
 class FlowRunner implements StepContext {
-  FlowRunner(this.tester, this.flow)
+  FlowRunner(this.tester, this.flow, {DeviceSim? device})
       : locator = Locator(tester),
         vars = Vars(flow.vars),
         recorder = FrameRecorder(tester, enabled: flow.settings.video, drawTap: !flow.settings.showTaps),
         taps = TapOverlay(tester, enabled: flow.settings.showTaps),
-        device = DeviceSim(tester, flow.settings.device),
+        device = device ?? DeviceSim(tester, flow.settings.device),
         report = FlowReport(flow.name, description: flow.description);
 
   @override
@@ -173,7 +173,7 @@ class FlowRunner implements StepContext {
     final view = tester.view;
     report.device['size'] = '${(view.physicalSize.width / view.devicePixelRatio).round()}×${(view.physicalSize.height / view.devicePixelRatio).round()}';
     report.device['dpr'] = view.devicePixelRatio.toStringAsFixed(2);
-    report.device['platform'] = Platform.operatingSystem;
+    report.device['platform'] = kIsWeb ? 'web' : Platform.operatingSystem;
     await device.install();
     errors.onMissingPlugin = device.stubChannel;
     errors.countMissingPlugins = flow.settings.missingPluginIsWarning;

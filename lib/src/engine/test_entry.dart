@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/cupertino.dart' show CupertinoPageScaffold;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -48,32 +49,39 @@ void flowcheckTests({required FutureOr<void> Function() appMain, required List<S
       // flowcheck is mobile-first: on hosts with no phone screen (headless,
       // desktop) every flow runs in a phone-sized window unless it sets its
       // own `window`. Real phones keep their real screen.
-      final win = flow.settings.window ?? ((Platform.isAndroid || Platform.isIOS) ? null : (390.0, 844.0));
+      final win = flow.settings.window ?? (!kIsWeb && (Platform.isAndroid || Platform.isIOS) ? null : (390.0, 844.0));
       if (win != null) {
         // A phone-sized window for hosts that have none (headless runs, desktop).
         final dpr = flow.settings.windowDpr ?? tester.view.devicePixelRatio;
         tester.view.devicePixelRatio = dpr;
         tester.view.physicalSize = Size(win.$1 * dpr, win.$2 * dpr);
       }
+      DeviceSim? startupDevice;
       if (!started) {
         started = true;
         // Before the app runs, so every HttpClient it creates is watched.
         NetworkWatch.install();
         // The fake phone is ready before main() too, so plugins the app uses while starting
         // (secure storage, path_provider, preferences...) answer what the flow's "device" says.
-        await DeviceSim(tester, flow.settings.device).install();
-        await appMain();
-        final begin = DateTime.now();
-        final end = begin.add(startup);
-        while (DateTime.now().isBefore(end)) {
-          await tester.pump(const Duration(milliseconds: 200));
-          // The first screen is up: a Material or Cupertino page, or (apps with their own
-          // page widgets) any app widget that has been on screen for a few seconds.
-          if (find.byType(Scaffold).evaluate().isNotEmpty || find.byType(CupertinoPageScaffold).evaluate().isNotEmpty) break;
-          if (find.byType(WidgetsApp).evaluate().isNotEmpty && DateTime.now().difference(begin) > const Duration(seconds: 3)) break;
+        startupDevice = DeviceSim(tester, flow.settings.device);
+        await startupDevice.install();
+        try {
+          await appMain();
+          final begin = DateTime.now();
+          final end = begin.add(startup);
+          while (DateTime.now().isBefore(end)) {
+            await tester.pump(const Duration(milliseconds: 200));
+            // The first screen is up: a Material or Cupertino page, or (apps with their own
+            // page widgets) any app widget that has been on screen for a few seconds.
+            if (find.byType(Scaffold).evaluate().isNotEmpty || find.byType(CupertinoPageScaffold).evaluate().isNotEmpty) break;
+            if (find.byType(WidgetsApp).evaluate().isNotEmpty && DateTime.now().difference(begin) > const Duration(seconds: 3)) break;
+          }
+        } catch (_) {
+          startupDevice.dispose();
+          rethrow;
         }
       }
-      final runner = FlowRunner(tester, flow);
+      final runner = FlowRunner(tester, flow, device: startupDevice);
       // A Future the app started and nobody awaited (a plugin call failing after
       // its screen closed) throws outside any step. Inside this zone it becomes a
       // problem on the step that is running, not a failed test with no report.

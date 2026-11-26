@@ -236,19 +236,35 @@ class RunPrinter {
 List<String> summaryLines(Term term, List<Map<String, dynamic>> reports, String reportPath) {
   int n(Map<String, dynamic> r, String k) => (r[k] as num?)?.toInt() ?? 0;
   final nameW = reports.map((r) => '${r['flow']}'.length).fold(4, math.max);
-  String row(String name, String steps, String passed, String warned, String failed, String skipped) =>
-      '  ${name.padRight(nameW)}  ${steps.padLeft(5)}  ${passed.padLeft(6)}  ${warned.padLeft(6)}  ${failed.padLeft(6)}  ${skipped.padLeft(7)}';
-  String count(int v) => v == 0 ? (term.ansi ? term.dim('–') : '-') : '$v';
+  String cell(String raw, int width, [String Function(String)? paint]) {
+    final padded = raw.padLeft(width);
+    return paint == null ? padded : paint(padded);
+  }
+
+  String countCell(int v, int width, String Function(String) activePaint) {
+    if (v == 0) {
+      final dash = term.ansi ? '–' : '-';
+      return cell(dash, width, term.ansi ? term.dim : null);
+    }
+    return cell('$v', width, activePaint);
+  }
+
   final lines = <String>[
     '',
-    term.bold(row('Flow', 'Steps', 'Passed', 'Warned', 'Failed', 'Skipped')),
+    term.bold('  ${'Flow'.padRight(nameW)}  ${'Steps'.padLeft(5)}  ${'Passed'.padLeft(6)}  ${'Warned'.padLeft(6)}  ${'Failed'.padLeft(6)}  ${'Skipped'.padLeft(7)}'),
   ];
   var failed = 0, warned = 0;
   for (final r in reports) {
     final p = n(r, 'passed'), w = n(r, 'warned'), f = n(r, 'failed'), s = n(r, 'skipped');
     failed += f;
     warned += w;
-    lines.add(row('${r['flow']}', '${p + w + f + s}', term.green(count(p)), w > 0 ? term.yellow('$w') : count(w), f > 0 ? term.red('$f') : count(f), count(s)));
+    final name = '${r['flow']}'.padRight(nameW);
+    final steps = cell('${p + w + f + s}', 5);
+    final passedCol = countCell(p, 6, term.green);
+    final warnedCol = countCell(w, 6, term.yellow);
+    final failedCol = countCell(f, 6, term.red);
+    final skippedCol = s == 0 ? cell(term.ansi ? '–' : '-', 7, term.ansi ? term.dim : null) : cell('$s', 7);
+    lines.add('  $name  $steps  $passedCol  $warnedCol  $failedCol  $skippedCol');
   }
   lines
     ..add('')

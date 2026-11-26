@@ -90,8 +90,8 @@ class RunCommand implements CliCommand {
       Generator.writeTest(project.name, batch, entry: a.option('entry') ?? 'lib/main.dart');
       final defines = [
         'FLOWCHECK_OUT=$outAbs',
-        'FLOWCHECK_FLOW_INDEX=${i + 1}',
-        'FLOWCHECK_FLOW_TOTAL=${sources.length}',
+        if (!chain) 'FLOWCHECK_FLOW_INDEX=${i + 1}',
+        if (!chain) 'FLOWCHECK_FLOW_TOTAL=${sources.length}',
         if (a.flag('update-baseline')) 'FLOWCHECK_UPDATE_BASELINE=true',
         ...a.all('dart-define'),
       ];
@@ -127,9 +127,9 @@ class RunCommand implements CliCommand {
       stderr.writeln('no report came back; the app may have crashed before the first step (see the lines above)');
       return code == 0 ? 1 : code;
     }
+    reports.sort((a, b) => '${a['flow']}'.compareTo('${b['flow']}'));
     File('${out.path}/index.html').writeAsStringSync(indexPage(reports));
     File('${out.path}/junit.xml').writeAsStringSync(junitFromJson(reports));
-    reports.sort((a, b) => '${a['flow']}'.compareTo('${b['flow']}'));
     var failed = 0;
     for (final r in reports) {
       failed += (r['failed'] as num).toInt();
@@ -148,13 +148,20 @@ class RunCommand implements CliCommand {
     return failed == 0 && code == 0 ? 0 : 1;
   }
 
+  static const _nonAndroid = {'linux', 'windows', 'macos', 'vm', 'chrome', 'edge', 'web-server'};
+
   /// Wipes the app's data on an Android phone/emulator so the next flow starts
-  /// logged out and empty. Best effort: a miss only means flows share state.
+  /// logged out and empty. Best effort: skips non-Android targets and apps that
+  /// have not been installed on the device yet.
   Future<void> _freshDevice(Project project, String? device, RunPrinter printer) async {
-    if (device == null || _desktop.contains(device)) return;
+    if (device == null || _nonAndroid.contains(device)) return;
     final appId = project.androidApplicationId();
     if (appId == null) return;
     try {
+      final state = await Process.run(Project.adb, ['-s', device, 'get-state']).timeout(const Duration(seconds: 10));
+      if (state.exitCode != 0) return; // not an adb-managed Android device (e.g. iOS simulator)
+      final pkg = await Process.run(Project.adb, ['-s', device, 'shell', 'pm', 'path', appId]).timeout(const Duration(seconds: 15));
+      if (pkg.exitCode != 0 || '${pkg.stdout}'.trim().isEmpty) return; // first run before app is installed
       final r = await Process.run(Project.adb, ['-s', device, 'shell', 'pm', 'clear', appId]).timeout(const Duration(seconds: 30));
       if (r.exitCode != 0) throw 'exit ${r.exitCode}';
     } catch (_) {

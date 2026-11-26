@@ -165,5 +165,13 @@ void main() {
       final lines = summaryLines(plain, [reports[0]], 'x/index.html');
       expect(lines[4], '  [ok] 0 failed · [!] 0 warned');
     });
+
+    test('keeps table columns aligned when ANSI colors are enabled', () {
+      final stripAnsi = RegExp(r'\x1B\[[0-9;]*m');
+      final lines = summaryLines(ansi, reports, 'flowcheck_report/index.html');
+      expect(lines[1].replaceAll(stripAnsi, ''), '  Flow       Steps  Passed  Warned  Failed  Skipped');
+      expect(lines[2].replaceAll(stripAnsi, ''), '  livestock      5       5       –       –        –');
+      expect(lines[3].replaceAll(stripAnsi, ''), '  dairy          5       2       1       1        1');
+    });
   });
 }

@@ -19,6 +19,7 @@ class DeviceSim {
   final List<String> _log = [];
   PluginChannels? _channels;
   ImagePickerPlatform? _realPicker;
+  bool _installed = false;
 
   DeviceSettings get settings => _s;
 
@@ -30,6 +31,12 @@ class DeviceSim {
   }
 
   Future<void> install() async {
+    if (_installed) {
+      _channels?.apply();
+      await _applyPicker();
+      return;
+    }
+    _installed = true;
     _channels = PluginChannels(() => _s, onCall: _log.add)..apply();
     await _applyPicker();
   }
@@ -50,7 +57,9 @@ class DeviceSim {
         return f.path;
       });
     }
-    _realPicker ??= ImagePickerPlatform.instance;
+    if (_realPicker == null && ImagePickerPlatform.instance is! FakeImagePicker) {
+      _realPicker = ImagePickerPlatform.instance;
+    }
     ImagePickerPlatform.instance = FakeImagePicker(() => _s.imageCancel ? null : _imagePath, onCall: _log.add);
   }
 
@@ -61,6 +70,7 @@ class DeviceSim {
   }
 
   void dispose() {
+    _installed = false;
     _channels?.dispose();
     final real = _realPicker;
     if (real != null) ImagePickerPlatform.instance = real;
