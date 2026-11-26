@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import '../checks/accessibility_check.dart';
 import '../checks/problem.dart';
 import '../engine/step_context.dart';
 import '../model/flow.dart';
@@ -37,6 +38,9 @@ class CheckAction extends FlowAction {
   Future<void> run(StepContext ctx, StepSpec s) async {
     final r = ctx.current;
     r.problems.addAll(ctx.scanNow());
+    if (s.raw['accessibility'] == true || ctx.settings.accessibility) {
+      r.problems.addAll(await AccessibilityCheck.run(ctx.tester));
+    }
     r.screenshot = await ctx.recorder.capture();
     final m = _matrix(s, ctx.settings.matrix);
     if (m.isEmpty) return;

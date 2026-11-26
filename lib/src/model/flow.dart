@@ -56,6 +56,7 @@ class FlowSettings {
     this.missingPluginIsWarning = false,
     this.duplicateRequestMin = 2,
     this.baseline,
+    this.accessibility = false,
     this.updateBaseline = false,
     this.visualThreshold = 0.5,
     this.failOn = const {'overflow', 'exception', 'image_error'},
@@ -97,6 +98,9 @@ class FlowSettings {
 
   /// Default sizes / text scales for every `check` step.
   final CheckMatrix matrix;
+
+  /// Run the accessibility checks (contrast, unlabeled buttons) on every `check`.
+  final bool accessibility;
 
   /// Folder of approved screenshots to compare every step with (desktop runs).
   final String? baseline;
@@ -151,6 +155,7 @@ class FlowSettings {
         duplicateRequestMin: (j['duplicate_request_min'] as num?)?.toInt() ?? 2,
         baseline: j['baseline'] == true ? 'flowcheck/baseline' : (j['baseline'] is String ? j['baseline'] as String : null),
         updateBaseline: j['update_baseline'] == true,
+        accessibility: j['accessibility'] == true,
         visualThreshold: (j['visual_threshold'] as num?)?.toDouble() ?? 0.5,
         failOn: j['fail_on'] is List ? {for (final k in j['fail_on'] as List) k.toString()} : const {'overflow', 'exception', 'image_error'},
         matrix: CheckMatrix.parse(j['check_matrix']),
