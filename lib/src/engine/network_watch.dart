@@ -22,6 +22,37 @@ class NetworkWatch extends HttpOverrides {
 
   static NetworkWatch? get current => _instance;
 
+  /// Instruments a transport that does not use dart:io HttpClient.
+  /// Outside a flowcheck run this simply calls [send].
+  static Future<T> trackExternal<T>({
+    required String method,
+    required Uri url,
+    required Future<T> Function() send,
+    int? Function(T response)? status,
+  }) async {
+    final watch = current;
+    if (watch == null) return send();
+    final call = watch._start(method, url)..external = true;
+    final condition = watch.conditionFor(url);
+    try {
+      if (condition.offline) {
+        call.offline = true;
+        throw const SocketException('flowcheck: the phone is offline');
+      }
+      if (condition.delayMs > 0) {
+        await Future<void>.delayed(Duration(milliseconds: condition.delayMs));
+      }
+      final response = await send();
+      call.status = status?.call(response);
+      return response;
+    } catch (_) {
+      call.failed = true;
+      rethrow;
+    } finally {
+      watch._end(call, call.status);
+    }
+  }
+
   final HttpOverrides? _previous;
   int _inFlight = 0;
   final List<NetCall> _log = [];
@@ -32,6 +63,7 @@ class NetworkWatch extends HttpOverrides {
     _log.clear();
     return out;
   }
+
   DateTime _lastChange = DateTime.now();
 
   /// Requests sent and not answered yet.
@@ -84,7 +116,9 @@ class NetworkWatch extends HttpOverrides {
       if (m == null) continue;
       final where = '${m.group(1)}:${m.group(2)}';
       // Skip the shared API layer and keep the screen/controller that asked.
-      if (RegExp(r'(api_client|dio_client|http_client|interceptor|base_repository|api_service)').hasMatch(where)) {
+      if (RegExp(
+              r'(api_client|dio_client|http_client|interceptor|base_repository|api_service)')
+          .hasMatch(where)) {
         repos.add(where);
         continue;
       }
@@ -109,7 +143,8 @@ class NetworkWatch extends HttpOverrides {
 
   @override
   HttpClient createHttpClient(SecurityContext? context) {
-    final inner = _previous?.createHttpClient(context) ?? super.createHttpClient(context);
+    final inner =
+        _previous?.createHttpClient(context) ?? super.createHttpClient(context);
     return _WatchedClient(inner, this);
   }
 }
@@ -121,7 +156,8 @@ class _WatchedClient implements HttpClient {
   final HttpClient _c;
   final NetworkWatch _w;
 
-  Future<HttpClientRequest> _track(Future<HttpClientRequest> Function() openNow, [String method = 'GET', Uri? url]) {
+  Future<HttpClientRequest> _track(Future<HttpClientRequest> Function() openNow,
+      [String method = 'GET', Uri? url]) {
     final call = url == null ? null : _w._start(method, url);
     if (call == null) _w._startNoUrl();
     final cond = _w.conditionFor(url);
@@ -129,49 +165,76 @@ class _WatchedClient implements HttpClient {
     if (cond.offline) {
       call?.offline = true;
       open = Future<HttpClientRequest>.delayed(
-          const Duration(milliseconds: 50), () => throw SocketException('flowcheck: the phone is offline', address: null));
+          const Duration(milliseconds: 50),
+          () => throw SocketException('flowcheck: the phone is offline',
+              address: null));
     } else if (cond.delayMs > 0) {
-      open = Future<void>.delayed(Duration(milliseconds: cond.delayMs)).then((_) => openNow());
+      open = Future<void>.delayed(Duration(milliseconds: cond.delayMs))
+          .then((_) => openNow());
     } else {
-      open = openNow();
+      open = Future<HttpClientRequest>.sync(openNow);
     }
     return open.then((req) {
-      req.done.then((res) => _w._end(call, res.statusCode), onError: (_) => _w._end(call));
+      req.done.then((res) => _w._end(call, res.statusCode), onError: (_) {
+        if (call != null && !call.offline) call.failed = true;
+        _w._end(call);
+      });
       return req;
     }, onError: (Object e, StackTrace s) {
+      if (call != null && !call.offline) call.failed = true;
       _w._end(call);
       return Future<HttpClientRequest>.error(e, s);
     });
   }
 
+  Uri _hostUrl(String host, int port, String path) =>
+      Uri(scheme: 'http', host: host, port: port).resolve(path);
+
   @override
-  Future<HttpClientRequest> open(String method, String host, int port, String path) => _track(() => _c.open(method, host, port, path), method, Uri(scheme: 'http', host: host, port: port, path: path));
+  Future<HttpClientRequest> open(
+          String method, String host, int port, String path) =>
+      _track(() => _c.open(method, host, port, path), method,
+          _hostUrl(host, port, path));
   @override
-  Future<HttpClientRequest> openUrl(String method, Uri url) => _track(() => _c.openUrl(method, url), method, url);
+  Future<HttpClientRequest> openUrl(String method, Uri url) =>
+      _track(() => _c.openUrl(method, url), method, url);
   @override
-  Future<HttpClientRequest> get(String host, int port, String path) => _track(() => _c.get(host, port, path));
+  Future<HttpClientRequest> get(String host, int port, String path) =>
+      _track(() => _c.get(host, port, path), 'GET', _hostUrl(host, port, path));
   @override
-  Future<HttpClientRequest> getUrl(Uri url) => _track(() => _c.getUrl(url), 'GET', url);
+  Future<HttpClientRequest> getUrl(Uri url) =>
+      _track(() => _c.getUrl(url), 'GET', url);
   @override
-  Future<HttpClientRequest> post(String host, int port, String path) => _track(() => _c.post(host, port, path));
+  Future<HttpClientRequest> post(String host, int port, String path) => _track(
+      () => _c.post(host, port, path), 'POST', _hostUrl(host, port, path));
   @override
-  Future<HttpClientRequest> postUrl(Uri url) => _track(() => _c.postUrl(url), 'POST', url);
+  Future<HttpClientRequest> postUrl(Uri url) =>
+      _track(() => _c.postUrl(url), 'POST', url);
   @override
-  Future<HttpClientRequest> put(String host, int port, String path) => _track(() => _c.put(host, port, path));
+  Future<HttpClientRequest> put(String host, int port, String path) =>
+      _track(() => _c.put(host, port, path), 'PUT', _hostUrl(host, port, path));
   @override
-  Future<HttpClientRequest> putUrl(Uri url) => _track(() => _c.putUrl(url), 'PUT', url);
+  Future<HttpClientRequest> putUrl(Uri url) =>
+      _track(() => _c.putUrl(url), 'PUT', url);
   @override
-  Future<HttpClientRequest> delete(String host, int port, String path) => _track(() => _c.delete(host, port, path));
+  Future<HttpClientRequest> delete(String host, int port, String path) =>
+      _track(() => _c.delete(host, port, path), 'DELETE',
+          _hostUrl(host, port, path));
   @override
-  Future<HttpClientRequest> deleteUrl(Uri url) => _track(() => _c.deleteUrl(url), 'DELETE', url);
+  Future<HttpClientRequest> deleteUrl(Uri url) =>
+      _track(() => _c.deleteUrl(url), 'DELETE', url);
   @override
-  Future<HttpClientRequest> patch(String host, int port, String path) => _track(() => _c.patch(host, port, path));
+  Future<HttpClientRequest> patch(String host, int port, String path) => _track(
+      () => _c.patch(host, port, path), 'PATCH', _hostUrl(host, port, path));
   @override
-  Future<HttpClientRequest> patchUrl(Uri url) => _track(() => _c.patchUrl(url), 'PATCH', url);
+  Future<HttpClientRequest> patchUrl(Uri url) =>
+      _track(() => _c.patchUrl(url), 'PATCH', url);
   @override
-  Future<HttpClientRequest> head(String host, int port, String path) => _track(() => _c.head(host, port, path));
+  Future<HttpClientRequest> head(String host, int port, String path) => _track(
+      () => _c.head(host, port, path), 'HEAD', _hostUrl(host, port, path));
   @override
-  Future<HttpClientRequest> headUrl(Uri url) => _track(() => _c.headUrl(url), 'HEAD', url);
+  Future<HttpClientRequest> headUrl(Uri url) =>
+      _track(() => _c.headUrl(url), 'HEAD', url);
 
   @override
   bool get autoUncompress => _c.autoUncompress;
@@ -194,21 +257,37 @@ class _WatchedClient implements HttpClient {
   @override
   set userAgent(String? v) => _c.userAgent = v;
   @override
-  set authenticate(Future<bool> Function(Uri url, String scheme, String? realm)? f) => _c.authenticate = f;
+  set authenticate(
+          Future<bool> Function(Uri url, String scheme, String? realm)? f) =>
+      _c.authenticate = f;
   @override
-  set authenticateProxy(Future<bool> Function(String host, int port, String scheme, String? realm)? f) => _c.authenticateProxy = f;
+  set authenticateProxy(
+          Future<bool> Function(
+                  String host, int port, String scheme, String? realm)?
+              f) =>
+      _c.authenticateProxy = f;
   @override
-  set badCertificateCallback(bool Function(X509Certificate cert, String host, int port)? f) => _c.badCertificateCallback = f;
+  set badCertificateCallback(
+          bool Function(X509Certificate cert, String host, int port)? f) =>
+      _c.badCertificateCallback = f;
   @override
-  set connectionFactory(Future<ConnectionTask<Socket>> Function(Uri url, String? proxyHost, int? proxyPort)? f) => _c.connectionFactory = f;
+  set connectionFactory(
+          Future<ConnectionTask<Socket>> Function(
+                  Uri url, String? proxyHost, int? proxyPort)?
+              f) =>
+      _c.connectionFactory = f;
   @override
   set findProxy(String Function(Uri url)? f) => _c.findProxy = f;
   @override
   set keyLog(Function(String line)? f) => _c.keyLog = f;
   @override
-  void addCredentials(Uri url, String realm, HttpClientCredentials credentials) => _c.addCredentials(url, realm, credentials);
+  void addCredentials(
+          Uri url, String realm, HttpClientCredentials credentials) =>
+      _c.addCredentials(url, realm, credentials);
   @override
-  void addProxyCredentials(String host, int port, String realm, HttpClientCredentials credentials) => _c.addProxyCredentials(host, port, realm, credentials);
+  void addProxyCredentials(String host, int port, String realm,
+          HttpClientCredentials credentials) =>
+      _c.addProxyCredentials(host, port, realm, credentials);
   @override
   void close({bool force = false}) => _c.close(force: force);
 }
@@ -225,16 +304,33 @@ class NetCall {
   /// Sent while the phone was offline (it never left the phone).
   bool offline = false;
 
+  /// A custom transport explicitly wrapped by trackExternal.
+  bool external = false;
+  bool failed = false;
+
   /// Milliseconds after the step began.
   int? atMs;
 
   /// The app line that sent it (file:line), when the stack shows one.
   String? caller;
 
+  /// Redact common credential parameters before writing reports.
+  String get safeQuery {
+    final sensitive = RegExp(
+        r'(token|password|secret|authorization|api.?key|session|signature|credential|^code$)',
+        caseSensitive: false);
+    return Uri(queryParameters: {
+      for (final e in url.queryParametersAll.entries)
+        e.key: sensitive.hasMatch(e.key) ? ['REDACTED'] : e.value,
+    }).query;
+  }
+
   Map<String, dynamic> toJson() => {
         'method': method,
         'path': url.path,
-        if (url.query.isNotEmpty) 'query': '?${url.query}',
+        if (url.query.isNotEmpty) 'query': '?$safeQuery',
+        if (external) 'transport': 'external',
+        if (failed) 'failed': true,
         'host': url.host,
         if (status != null) 'status': status,
         if (ms != null) 'ms': ms,
@@ -256,5 +352,6 @@ class NetCondition {
   final int delayMs;
   final String? only;
 
-  String get label => offline ? 'offline' : (delayMs > 0 ? 'slow (+${delayMs}ms)' : 'normal');
+  String get label =>
+      offline ? 'offline' : (delayMs > 0 ? 'slow (+${delayMs}ms)' : 'normal');
 }

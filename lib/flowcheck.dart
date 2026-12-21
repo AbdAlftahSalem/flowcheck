@@ -10,3 +10,5 @@ export 'src/engine/flow_runner.dart' show FlowRunner;
 export 'src/engine/test_entry.dart' show flowcheckTests;
 export 'src/checks/problem.dart';
 export 'src/report/flow_report.dart';
+
+export 'src/engine/network_watch.dart' show NetworkWatch;
