@@ -21,25 +21,31 @@ const String _outDir = String.fromEnvironment('FLOWCHECK_OUT');
 const int _envFlowIndex = int.fromEnvironment('FLOWCHECK_FLOW_INDEX');
 const int _envFlowTotal = int.fromEnvironment('FLOWCHECK_FLOW_TOTAL');
 
-/// Registers one test per flow. The generated integration test calls this.
+/// Registers a test for the supplied flows. The generated integration test calls this.
 ///
 /// [appMain] starts the app (your `main`). It runs once per invocation. The
 /// CLI runs every flow in its own invocation (unless `--chain` is given), so
-/// each flow starts on a fresh app; on Android it also clears the app's data
-/// between flows, so no flow sees another flow's login or drafts.
-void flowcheckTests({required FutureOr<void> Function() appMain, required List<String> flows, String? appPackage, Duration startup = const Duration(seconds: 60)}) {
+/// each flow starts in a new test process. Android app data is cleared only
+/// when the CLI is invoked with --clear-data.
+void flowcheckTests(
+    {required FutureOr<void> Function() appMain,
+    required List<String> flows,
+    String? appPackage,
+    Duration startup = const Duration(seconds: 60)}) {
   NetworkWatch.appPackage = appPackage;
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
   var started = false;
   final sent = <String, Object>{};
 
-  var flowIndex = 0;
-  for (final src in flows) {
-    flowIndex++;
-    final flow = UiFlow.parse(src);
-    final thisFlow = flowIndex;
-    testWidgets('flowcheck: ${flow.name}', (tester) async {
+  // One widget test preserves the app tree across chained flows.
+  testWidgets('flowcheck: run flows', (tester) async {
+    var failed = 0;
+    var flowIndex = 0;
+    for (final src in flows) {
+      flowIndex++;
+      final flow = UiFlow.parse(src);
+      final thisFlow = flowIndex;
       // The CLI turns this marker into a "flow i/n: name" line before the steps
       // print. With per-flow invocations the index and total come from the CLI.
       final idx = _envFlowIndex > 0 ? _envFlowIndex : thisFlow;
@@ -49,8 +55,11 @@ void flowcheckTests({required FutureOr<void> Function() appMain, required List<S
       // flowcheck is mobile-first: on hosts with no phone screen (headless,
       // desktop) every flow runs in a phone-sized window unless it sets its
       // own `window`. Real phones keep their real screen.
-      final win = flow.settings.window ?? (!kIsWeb && (Platform.isAndroid || Platform.isIOS) ? null : (390.0, 844.0));
-      if (win != null) {
+      final win = flow.settings.window ??
+          (!kIsWeb && (Platform.isAndroid || Platform.isIOS)
+              ? null
+              : (390.0, 844.0));
+      if (!started && win != null) {
         // A phone-sized window for hosts that have none (headless runs, desktop).
         final dpr = flow.settings.windowDpr ?? tester.view.devicePixelRatio;
         tester.view.devicePixelRatio = dpr;
@@ -73,8 +82,11 @@ void flowcheckTests({required FutureOr<void> Function() appMain, required List<S
             await tester.pump(const Duration(milliseconds: 200));
             // The first screen is up: a Material or Cupertino page, or (apps with their own
             // page widgets) any app widget that has been on screen for a few seconds.
-            if (find.byType(Scaffold).evaluate().isNotEmpty || find.byType(CupertinoPageScaffold).evaluate().isNotEmpty) break;
-            if (find.byType(WidgetsApp).evaluate().isNotEmpty && DateTime.now().difference(begin) > const Duration(seconds: 3)) break;
+            if (find.byType(Scaffold).evaluate().isNotEmpty ||
+                find.byType(CupertinoPageScaffold).evaluate().isNotEmpty) break;
+            if (find.byType(WidgetsApp).evaluate().isNotEmpty &&
+                DateTime.now().difference(begin) > const Duration(seconds: 3))
+              break;
           }
         } catch (_) {
           startupDevice.dispose();
@@ -89,7 +101,8 @@ void flowcheckTests({required FutureOr<void> Function() appMain, required List<S
       runZonedGuarded(
         () => runner.run().then(done.complete, onError: done.completeError),
         (e, st) {
-          if (!runner.errors.takeUncaught(e, st) && !done.isCompleted) done.completeError(e, st);
+          if (!runner.errors.takeUncaught(e, st) && !done.isCompleted)
+            done.completeError(e, st);
         },
       );
       final report = await done.future;
@@ -100,18 +113,29 @@ void flowcheckTests({required FutureOr<void> Function() appMain, required List<S
       final wrote = await _writeHere(tester, report.slug, files);
       if (!wrote) {
         // On a phone the files go to the computer through the test driver.
-        sent[report.slug] = {for (final e in files.entries) e.key: e.value is Uint8List ? base64Encode(e.value as Uint8List) : e.value};
+        sent[report.slug] = {
+          for (final e in files.entries)
+            e.key: e.value is Uint8List
+                ? base64Encode(e.value as Uint8List)
+                : e.value
+        };
         binding.reportData = {'flowcheck': sent};
       }
       // ignore: avoid_print
-      print('FLOWCHECK_DONE ${report.slug} ${report.passed} ${report.warned} ${report.failed} ${report.skipped}');
-      expect(report.failed, 0, reason: '${report.failed} step(s) failed — open the flowcheck report');
-    }, timeout: const Timeout(Duration(minutes: 30)));
-  }
+      print(
+          'FLOWCHECK_DONE ${report.slug} ${report.passed} ${report.warned} ${report.failed} ${report.skipped}');
+      failed += report.failed;
+    }
+    expect(failed, 0,
+        reason: '$failed step(s) failed — open the flowcheck report');
+  },
+      timeout:
+          Timeout(Duration(minutes: 30 * (flows.isEmpty ? 1 : flows.length))));
 }
 
 /// Writes straight to FLOWCHECK_OUT when this process can (desktop, simulator).
-Future<bool> _writeHere(WidgetTester tester, String slug, Map<String, Object> files) async {
+Future<bool> _writeHere(
+    WidgetTester tester, String slug, Map<String, Object> files) async {
   if (_outDir.isEmpty) return false;
   final ok = await tester.runAsync<bool>(() async {
     try {
@@ -141,12 +165,15 @@ Future<bool> _writeHere(WidgetTester tester, String slug, Map<String, Object> fi
 /// Pumps until nothing has animated for [quiet] (a snackbar shows, waits, then
 /// animates out; the quiet window has to outlast its wait), at most [max].
 Future<void> _letAnimationsFinish(WidgetTester tester,
-    {Duration quiet = const Duration(seconds: 4), Duration max = const Duration(seconds: 12)}) async {
+    {Duration quiet = const Duration(seconds: 4),
+    Duration max = const Duration(seconds: 12)}) async {
   final end = DateTime.now().add(max);
   var still = Duration.zero;
   const step = Duration(milliseconds: 250);
   while (still < quiet && DateTime.now().isBefore(end)) {
     await tester.pump(step);
-    still = tester.binding.transientCallbackCount == 0 ? still + step : Duration.zero;
+    still = tester.binding.transientCallbackCount == 0
+        ? still + step
+        : Duration.zero;
   }
 }

@@ -1,5 +1,3 @@
-import 'package:flutter_test/flutter_test.dart';
-
 import '../engine/loaders.dart';
 import '../engine/step_context.dart';
 import '../model/step_spec.dart';
@@ -10,7 +8,8 @@ class WaitAction extends FlowAction {
   const WaitAction();
   @override
   String get name => 'wait';
-  int _ms(StepSpec s) => s.arg is num ? (s.arg as num).toInt() : (s.timeoutMs ?? 1000);
+  int _ms(StepSpec s) =>
+      s.arg is num ? (s.arg as num).toInt() : (s.timeoutMs ?? 1000);
   @override
   String describe(StepSpec s) => 'wait ${_ms(s)} ms';
   @override
@@ -24,20 +23,25 @@ class WaitUntilAction extends FlowAction {
   @override
   String get name => 'wait_until';
   @override
-  String describe(StepSpec s) => s.arg == 'network' ? 'wait until API requests finish' : 'wait until the screen stops loading';
+  String describe(StepSpec s) => s.arg == 'network'
+      ? 'wait until API requests finish'
+      : 'wait until the screen stops loading';
   @override
   Future<void> run(StepContext ctx, StepSpec s) async {
     if (s.arg == 'network' || s.arg == 'data') {
-      await ctx.waitForData(timeoutMs: ctx.timeoutFor(s));
+      await ctx.waitForData(timeoutMs: ctx.timeoutFor(s), failOnTimeout: true);
       return;
     }
     final end = DateTime.now().add(Duration(milliseconds: ctx.timeoutFor(s)));
     // A loader that is part of the design (e.g. a progress bar) can be excluded with "ignore_types".
-    final ignore = (s.field<List>('ignore_types') ?? const []).map((e) => e.toString()).toSet();
-    final loaders = find.byWidgetPredicate((w) => isLoaderWidget(w, extraTypes: ctx.settings.loaderTypes, ignore: ignore));
-    bool loading() => loaders.hitTestable().evaluate().isNotEmpty;
+    final ignore = (s.field<List>('ignore_types') ?? const [])
+        .map((e) => e.toString())
+        .toSet();
+    bool loading() => hasVisibleLoader(ctx.tester,
+        extraTypes: ctx.settings.loaderTypes, ignore: ignore);
     while (loading()) {
-      if (DateTime.now().isAfter(end)) throw Exception('still loading after ${ctx.timeoutFor(s) ~/ 1000}s');
+      if (DateTime.now().isAfter(end))
+        throw Exception('still loading after ${ctx.timeoutFor(s) ~/ 1000}s');
       await ctx.tester.pump(const Duration(milliseconds: 150));
       await ctx.recorder.tick();
     }
@@ -54,7 +58,7 @@ class SetAction extends FlowAction {
   @override
   Future<void> run(StepContext ctx, StepSpec s) async {
     for (final e in (s.arg as Map).entries) {
-      ctx.vars.set(e.key.toString(), ctx.vars.resolve(e.value.toString()));
+      ctx.vars.set(e.key.toString(), e.value.toString());
     }
   }
 }
@@ -71,10 +75,16 @@ class RepeatAction extends FlowAction {
   @override
   Future<void> run(StepContext ctx, StepSpec s) async {
     final n = (s.arg as num).toInt();
-    for (var i = 0; i < n; i++) {
-      ctx.vars.set('i', '$i');
-      final ok = await ctx.runChildren(s.children);
-      if (!ok) throw Exception('round ${i + 1} of $n failed');
+    if (n < 0) throw Exception('repeat count must be non-negative');
+    final previous = ctx.vars.get('i');
+    try {
+      for (var i = 0; i < n; i++) {
+        ctx.vars.set('i', '$i');
+        final ok = await ctx.runChildren(s.children);
+        if (!ok) throw Exception('round ${i + 1} of $n failed');
+      }
+    } finally {
+      ctx.vars.restore('i', previous);
     }
   }
 }

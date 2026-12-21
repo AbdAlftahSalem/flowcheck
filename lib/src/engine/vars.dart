@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 /// ${name} placeholders in step values.
@@ -12,6 +13,14 @@ class Vars {
 
   void set(String k, String v) => _values[k] = v;
   String? get(String k) => _values[k];
+
+  void restore(String k, String? value) {
+    if (value == null) {
+      _values.remove(k);
+    } else {
+      _values[k] = value;
+    }
+  }
 
   static final _re = RegExp(r'\$\{([A-Za-z0-9_.]+)\}');
 
@@ -29,19 +38,29 @@ class Vars {
   }
 
   /// Does this value come from the environment (so the report hides it)?
-  static bool isSecret(String s) => s.startsWith(r'$env:') || s.contains(r'${env.');
+  static bool isSecret(String s) =>
+      s.startsWith(r'$env:') || s.contains(r'${env.');
 
   /// Resolves placeholders in every string inside a JSON value.
   Object? resolveDeep(Object? v) {
     if (v is String) return resolve(v);
     if (v is List) return [for (final x in v) resolveDeep(x)];
-    if (v is Map) return {for (final e in v.entries) e.key: resolveDeep(e.value)};
+    if (v is Map)
+      return {for (final e in v.entries) e.key: resolveDeep(e.value)};
     return v;
   }
 
   String _env(String name) {
-    final v = Platform.environment[name] ?? const String.fromEnvironment('FLOWCHECK_ENV_FALLBACK');
-    if (v.isEmpty) throw Exception('environment variable $name is not set');
+    // Devices do not inherit the host process environment. The CLI forwards
+    // referenced variables in a single compile-time define.
+    const encoded = String.fromEnvironment('FLOWCHECK_ENV_B64');
+    final forwarded = encoded.isEmpty
+        ? const <String, dynamic>{}
+        : jsonDecode(utf8.decode(base64Decode(encoded)))
+            as Map<String, dynamic>;
+    final v = forwarded[name] as String? ?? Platform.environment[name];
+    if (v == null || v.isEmpty)
+      throw Exception('environment variable $name is not set');
     return v;
   }
 }

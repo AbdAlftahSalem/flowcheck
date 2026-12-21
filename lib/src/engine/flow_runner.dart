@@ -26,7 +26,8 @@ class FlowRunner implements StepContext {
   FlowRunner(this.tester, this.flow, {DeviceSim? device})
       : locator = Locator(tester),
         vars = Vars(flow.vars),
-        recorder = FrameRecorder(tester, enabled: flow.settings.video, drawTap: !flow.settings.showTaps),
+        recorder = FrameRecorder(tester,
+            enabled: flow.settings.video, drawTap: !flow.settings.showTaps),
         taps = TapOverlay(tester, enabled: flow.settings.showTaps),
         device = device ?? DeviceSim(tester, flow.settings.device),
         report = FlowReport(flow.name, description: flow.description);
@@ -51,7 +52,8 @@ class FlowRunner implements StepContext {
   @override
   final ErrorCollector errors = ErrorCollector();
   @override
-  late final ScreenScanner scanner = ScreenScanner();
+  late final ScreenScanner scanner =
+      ScreenScanner(disabled: flow.settings.disabledChecks);
 
   @override
   FlowSettings get settings => flow.settings;
@@ -72,7 +74,8 @@ class FlowRunner implements StepContext {
 
   @override
   Future<void> settle([int? ms]) async {
-    final end = DateTime.now().add(Duration(milliseconds: ms ?? settings.settleMs));
+    final end =
+        DateTime.now().add(Duration(milliseconds: ms ?? settings.settleMs));
     while (DateTime.now().isBefore(end)) {
       await tester.pump(const Duration(milliseconds: 50));
       await recorder.tick();
@@ -93,20 +96,25 @@ class FlowRunner implements StepContext {
   /// next step sees the page with its data. Gives up quietly after [timeoutMs]
   /// (the next step's own wait still applies) and notes it on the step.
   @override
-  Future<void> waitForData({int timeoutMs = 15000}) async {
+  Future<void> waitForData(
+      {int timeoutMs = 15000, bool failOnTimeout = false}) async {
     final net = NetworkWatch.current;
-    final loaders = find.byWidgetPredicate((w) => isLoaderWidget(w, extraTypes: flow.settings.loaderTypes));
     final end = DateTime.now().add(Duration(milliseconds: timeoutMs));
     final t0 = DateTime.now();
     var waited = false;
     while (true) {
       final busyNet = net != null && !net.isIdle();
-      final busyUi = loaders.hitTestable().evaluate().isNotEmpty;
+      final busyUi =
+          hasVisibleLoader(tester, extraTypes: flow.settings.loaderTypes);
       if (!busyNet && !busyUi) break;
       waited = true;
       if (DateTime.now().isAfter(end)) {
-        _current.problems.add(Problem('slow_data', 'data still loading after ${timeoutMs ~/ 1000}s'
-            '${busyNet ? ' (${net.inFlight} request(s) open)' : ''}${busyUi ? ' (a loader is on screen)' : ''}'));
+        if (failOnTimeout)
+          throw Exception('data still loading after ${timeoutMs}ms');
+        _current.problems.add(Problem(
+            'slow_data',
+            'data still loading after ${timeoutMs ~/ 1000}s'
+                '${busyNet ? ' (${net.inFlight} request(s) open)' : ''}${busyUi ? ' (a loader is on screen)' : ''}'));
         return;
       }
       await tester.pump(const Duration(milliseconds: 100));
@@ -119,7 +127,6 @@ class FlowRunner implements StepContext {
     }
   }
 
-
   /// Moves the requests seen since the last call onto [r], and flags API errors
   /// and the same GET sent twice. Explore calls it after each button, so two
   /// screens opened one after the other are not counted as one duplicate.
@@ -129,7 +136,8 @@ class FlowRunner implements StepContext {
       r.network.add(c.toJson());
       final st = c.status;
       if (st != null && st >= 400) {
-        r.problems.add(Problem('api_error', '${c.method} ${c.url.path} answered $st'));
+        r.problems.add(
+            Problem('api_error', '${c.method} ${c.url.path} answered $st'));
       }
     }
     // The same GET sent 3+ times in one step is usually a widget re-fetching on rebuild.
@@ -163,7 +171,11 @@ class FlowRunner implements StepContext {
   StepResult openSub(String description, String action) {
     final parent = _current.path;
     final n = _children[parent] = (_children[parent] ?? 0) + 1;
-    final r = StepResult(path: '$parent.$n', description: description, action: action, depth: parent.split('.').length);
+    final r = StepResult(
+        path: '$parent.$n',
+        description: description,
+        action: action,
+        depth: parent.split('.').length);
     report.steps.add(r);
     return r;
   }
@@ -171,14 +183,15 @@ class FlowRunner implements StepContext {
   Future<FlowReport> run() async {
     errors.install();
     final view = tester.view;
-    report.device['size'] = '${(view.physicalSize.width / view.devicePixelRatio).round()}×${(view.physicalSize.height / view.devicePixelRatio).round()}';
+    report.device['size'] =
+        '${(view.physicalSize.width / view.devicePixelRatio).round()}×${(view.physicalSize.height / view.devicePixelRatio).round()}';
     report.device['dpr'] = view.devicePixelRatio.toStringAsFixed(2);
     report.device['platform'] = kIsWeb ? 'web' : Platform.operatingSystem;
-    await device.install();
-    errors.onMissingPlugin = device.stubChannel;
-    NetworkWatch.current?.condition = const NetCondition();
-    errors.countMissingPlugins = flow.settings.missingPluginIsWarning;
     try {
+      await device.install();
+      errors.onMissingPlugin = device.stubChannel;
+      NetworkWatch.current?.condition = const NetCondition();
+      errors.countMissingPlugins = flow.settings.missingPluginIsWarning;
       for (final s in flow.steps) {
         _top++;
         final ok = await _runStep(s, '$_top', 0);
@@ -201,7 +214,9 @@ class FlowRunner implements StepContext {
     var n = after;
     for (final s in rest) {
       n++;
-      report.steps.add(StepResult(path: '$n', description: _describe(s), action: s.action)..status = 'skip');
+      report.steps.add(
+          StepResult(path: '$n', description: _describe(s), action: s.action)
+            ..status = 'skip');
     }
   }
 
@@ -221,7 +236,8 @@ class FlowRunner implements StepContext {
     try {
       for (final st in steps) {
         final n = _children[parent.path] = (_children[parent.path] ?? 0) + 1;
-        final ok = await _runStep(st, '${parent.path}.$n', parent.path.split('.').length);
+        final ok = await _runStep(
+            st, '${parent.path}.$n', parent.path.split('.').length);
         if (!ok) {
           allOk = false;
           break;
@@ -235,7 +251,11 @@ class FlowRunner implements StepContext {
 
   Future<bool> _runStep(StepSpec spec, String path, int depth) async {
     final action = ActionRegistry.of(spec.action);
-    final r = StepResult(path: path, description: _describe(spec), action: spec.action, depth: depth);
+    final r = StepResult(
+        path: path,
+        description: _describe(spec),
+        action: spec.action,
+        depth: depth);
     report.steps.add(r);
     _current = r;
     recorder.step = report.steps.length - 1;
@@ -244,11 +264,20 @@ class FlowRunner implements StepContext {
     // ignore: avoid_print
     print('FLOWCHECK ▶ $path ${r.description}');
     try {
-      final resolved = spec.copyWith(arg: vars.resolveDeep(spec.arg), raw: Map<String, dynamic>.from(vars.resolveDeep(spec.raw) as Map));
+      // Nested steps are resolved when they run. Resolving them here would
+      // evaluate loop variables and values set by earlier child steps too soon.
+      final raw = <String, dynamic>{
+        for (final e in spec.raw.entries)
+          e.key: const {'steps', 'then', 'else'}.contains(e.key)
+              ? e.value
+              : vars.resolveDeep(e.value),
+      };
+      final resolved = spec.copyWith(arg: vars.resolveDeep(spec.arg), raw: raw);
       await action.run(this, resolved);
       if (!action.managesScreen) {
         await settle();
-        if (settings.waitForData) await waitForData(timeoutMs: settings.dataTimeoutMs);
+        if (settings.waitForData)
+          await waitForData(timeoutMs: settings.dataTimeoutMs);
       }
     } catch (e) {
       r.status = spec.optional ? 'skip' : 'fail';
@@ -259,8 +288,10 @@ class FlowRunner implements StepContext {
     r.problems.addAll(errors.drain());
     if (!action.managesScreen && settings.checkEveryStep) {
       for (final p in scanNow()) {
-        if (r.problems.any((q) => q.kind == p.kind && q.message == p.message)) continue;
-        if (!settings.failOn.contains(p.kind) && !_seenWarnings.add('${p.kind}|${p.message}|${p.where}')) continue;
+        if (r.problems.any((q) => q.kind == p.kind && q.message == p.message))
+          continue;
+        if (!settings.failOn.contains(p.kind) &&
+            !_seenWarnings.add('${p.kind}|${p.message}|${p.where}')) continue;
         r.problems.add(p);
       }
     }
@@ -272,8 +303,11 @@ class FlowRunner implements StepContext {
     }
     // Requests made during this step (nested steps take their own first).
     collectNetwork(r);
-    if (r.ms > settings.slowStepMs && spec.action != 'wait' && !action.managesScreen) {
-      r.problems.add(Problem('slow_step', 'took ${(r.ms / 1000).toStringAsFixed(1)}s'));
+    if (r.ms > settings.slowStepMs &&
+        spec.action != 'wait' &&
+        !action.managesScreen) {
+      r.problems.add(
+          Problem('slow_step', 'took ${(r.ms / 1000).toStringAsFixed(1)}s'));
     }
     r.screenshot ??= await recorder.capture();
     await _compareWithBaseline(r);
@@ -282,9 +316,11 @@ class FlowRunner implements StepContext {
       p.fails = settings.failOn.contains(p.kind);
     }
     r.settle();
-    final icon = {'pass': '✅', 'warn': '⚠️', 'fail': '❌', 'skip': '⏭️'}[r.status];
+    final icon =
+        {'pass': '✅', 'warn': '⚠️', 'fail': '❌', 'skip': '⏭️'}[r.status];
     // ignore: avoid_print
-    print('FLOWCHECK $icon $path ${r.description}${r.error != null ? ' — ${r.error}' : ''}'
+    print(
+        'FLOWCHECK $icon $path ${r.description}${r.error != null ? ' — ${r.error}' : ''}'
         '${r.problems.isEmpty ? '' : ' — ${r.problems.map((p) => '${p.kind}: ${p.message}${p.variant != null ? ' @${p.variant}' : ''}').join(' | ')}'}');
     return r.status != 'fail';
   }
@@ -296,22 +332,28 @@ class FlowRunner implements StepContext {
     final dir = settings.baseline;
     final png = r.screenshot;
     if (dir == null || png == null || r.depth > 0 || kIsWeb) return;
-    if (!Directory.current.existsSync() || Platform.isAndroid || Platform.isIOS) return;
+    if (!Directory.current.existsSync() || Platform.isAndroid || Platform.isIOS)
+      return;
     _baseline ??= Baseline('$dir/${flow.name}',
-        update: settings.updateBaseline || const bool.fromEnvironment('FLOWCHECK_UPDATE_BASELINE'),
+        update: settings.updateBaseline ||
+            const bool.fromEnvironment('FLOWCHECK_UPDATE_BASELINE'),
         threshold: settings.visualThreshold);
     final b = _baseline!;
     final res = await b.compare(Baseline.keyFor(r.path, r.description), png);
     if (res == null) {
-      r.device.add(b.update ? 'baseline picture updated' : 'baseline picture saved (first run)');
+      r.device.add(b.update
+          ? 'baseline picture updated'
+          : 'baseline picture saved (first run)');
       return;
     }
     r.visualChange = res.percentChanged;
     if (res.diffPng != null) r.variants['changes vs baseline'] = res.diffPng!;
     if (res.sizeChanged != null) {
-      r.problems.add(Problem('visual_change', 'screen size changed from the baseline (${res.sizeChanged})'));
+      r.problems.add(Problem('visual_change',
+          'screen size changed from the baseline (${res.sizeChanged})'));
     } else if (res.percentChanged > b.threshold) {
-      r.problems.add(Problem('visual_change', '${res.percentChanged}% of the screen changed since the baseline'));
+      r.problems.add(Problem('visual_change',
+          '${res.percentChanged}% of the screen changed since the baseline'));
     }
   }
 
@@ -325,6 +367,9 @@ class FlowRunner implements StepContext {
     }
     r.problems
       ..clear()
-      ..addAll(byKey.values.map((e) => e.$2 > 1 ? Problem(e.$1.kind, '${e.$1.message} (×${e.$2})', widget: e.$1.widget, where: e.$1.where, variant: e.$1.variant) : e.$1));
+      ..addAll(byKey.values.map((e) => e.$2 > 1
+          ? Problem(e.$1.kind, '${e.$1.message} (×${e.$2})',
+              widget: e.$1.widget, where: e.$1.where, variant: e.$1.variant)
+          : e.$1));
   }
 }

@@ -66,16 +66,23 @@ class CheckAction extends FlowAction {
       if (m.textScales.isNotEmpty) pd.clearTextScaleFactorTestValue();
       for (final th in m.themes) {
         final before = await ctx.recorder.capture();
-        pd.platformBrightnessTestValue = th == 'dark' ? Brightness.dark : Brightness.light;
+        pd.platformBrightnessTestValue =
+            th == 'dark' ? Brightness.dark : Brightness.light;
         final png = await _look(ctx, th);
-        if (before != null && png != null && th == 'dark' && _same(before, png)) {
-          ctx.current.device.add('dark: the screen did not change (the app does not follow the system theme)');
+        if (before != null &&
+            png != null &&
+            th == 'dark' &&
+            _same(before, png)) {
+          ctx.current.device.add(
+              'dark: the screen did not change (the app does not follow the system theme)');
         }
       }
       if (m.themes.isNotEmpty) pd.clearPlatformBrightnessTestValue();
       for (final l in m.locales) {
         final parts = l.split(RegExp('[-_]'));
-        pd.localesTestValue = [Locale(parts.first, parts.length > 1 ? parts[1] : null)];
+        pd.localesTestValue = [
+          Locale(parts.first, parts.length > 1 ? parts[1] : null)
+        ];
         await _look(ctx, l);
       }
     } finally {
@@ -84,7 +91,7 @@ class CheckAction extends FlowAction {
       if (m.themes.isNotEmpty) pd.clearPlatformBrightnessTestValue();
       if (m.locales.isNotEmpty) pd.clearLocalesTestValue();
       await ctx.settle(400);
-      ctx.errors.drain();
+      r.problems.addAll(ctx.errors.drain());
     }
   }
 
@@ -116,7 +123,8 @@ class ScreenshotAction extends FlowAction {
   @override
   bool get managesScreen => true;
   @override
-  String describe(StepSpec s) => 'screenshot${s.arg is String ? ' "${s.arg}"' : ''}';
+  String describe(StepSpec s) =>
+      'screenshot${s.arg is String ? ' "${s.arg}"' : ''}';
   @override
   Future<void> run(StepContext ctx, StepSpec s) async {
     ctx.current.screenshot = await ctx.recorder.capture();

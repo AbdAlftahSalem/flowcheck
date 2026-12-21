@@ -19,8 +19,9 @@ class EnterTextAction extends FlowAction {
 
   @override
   Future<void> run(StepContext ctx, StepSpec s) async {
-    final value = ctx.vars.resolve(s.field<String>('value') ?? '');
-    final field = await ctx.locator.waitForField(s.target, timeoutMs: ctx.timeoutFor(s), onTick: ctx.recorder.tick);
+    final value = s.field<String>('value') ?? '';
+    final field = await ctx.locator.waitForField(s.target,
+        timeoutMs: ctx.timeoutFor(s), onTick: ctx.recorder.tick);
     try {
       await ctx.tester.ensureVisible(field);
     } catch (_) {}
@@ -28,7 +29,8 @@ class EnterTextAction extends FlowAction {
     await ctx.tester.pump(const Duration(milliseconds: 120));
     await ctx.tester.enterText(field, value);
     await ctx.tester.pump(const Duration(milliseconds: 120));
-    if (s.field<bool>('submit') == true) await ctx.tester.testTextInput.receiveAction(TextInputAction.done);
+    if (s.field<bool>('submit') == true)
+      await ctx.tester.testTextInput.receiveAction(TextInputAction.done);
   }
 }
 
@@ -40,7 +42,8 @@ class ClearTextAction extends FlowAction {
   String describe(StepSpec s) => 'clear ${s.target}';
   @override
   Future<void> run(StepContext ctx, StepSpec s) async {
-    final field = await ctx.locator.waitForField(s.target, timeoutMs: ctx.timeoutFor(s));
+    final field =
+        await ctx.locator.waitForField(s.target, timeoutMs: ctx.timeoutFor(s));
     await ctx.tester.enterText(field, '');
   }
 }

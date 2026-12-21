@@ -26,6 +26,8 @@ class FlowReport {
 
   Map<String, dynamic> toJson() => {
         'flow': flowName,
+        if (const String.fromEnvironment('FLOWCHECK_RUN_ID') != '')
+          'run_id': const String.fromEnvironment('FLOWCHECK_RUN_ID'),
         if (description != null) 'description': description,
         'started': started.toIso8601String(),
         'finished': finished?.toIso8601String(),

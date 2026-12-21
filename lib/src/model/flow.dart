@@ -5,7 +5,11 @@ import 'step_spec.dart';
 
 /// Screen sizes and text scales a `check` runs the screen at.
 class CheckMatrix {
-  const CheckMatrix({this.sizes = const [], this.textScales = const [], this.themes = const [], this.locales = const []});
+  const CheckMatrix(
+      {this.sizes = const [],
+      this.textScales = const [],
+      this.themes = const [],
+      this.locales = const []});
 
   /// Brightness to look at the screen in: "dark" and/or "light". The app must
   /// follow the system brightness (themeMode: ThemeMode.system) for it to change.
@@ -22,16 +26,21 @@ class CheckMatrix {
   /// Text scale factors, e.g. [1.0, 1.3]. Empty = the current scale only.
   final List<double> textScales;
 
-  bool get isEmpty => sizes.isEmpty && textScales.isEmpty && themes.isEmpty && locales.isEmpty;
+  bool get isEmpty =>
+      sizes.isEmpty && textScales.isEmpty && themes.isEmpty && locales.isEmpty;
 
   factory CheckMatrix.parse(Object? v) {
     if (v is! Map) return const CheckMatrix();
     return CheckMatrix(
       sizes: [
         for (final s in (v['sizes'] as List? ?? const []))
-          if (s is List && s.length == 2) ((s[0] as num).toDouble(), (s[1] as num).toDouble()),
+          if (s is List && s.length == 2)
+            ((s[0] as num).toDouble(), (s[1] as num).toDouble()),
       ],
-      textScales: [for (final t in (v['text_scales'] as List? ?? const [])) (t as num).toDouble()],
+      textScales: [
+        for (final t in (v['text_scales'] as List? ?? const []))
+          (t as num).toDouble()
+      ],
       themes: [
         for (final t in (v['themes'] as List? ?? const []))
           if ('$t' == 'dark' || '$t' == 'light') '$t',
@@ -47,6 +56,7 @@ class FlowSettings {
     this.settleMs = 600,
     this.timeoutMs = 20000,
     this.checkEveryStep = true,
+    this.disabledChecks = const <String>{},
     this.video = true,
     this.showTaps = true,
     this.waitForData = true,
@@ -66,7 +76,17 @@ class FlowSettings {
     this.loaderTypes = const <String>{},
     this.tappableTypes = const <String>{},
     this.pageTypes = const <String>{},
-    this.exploreDeny = const ['logout', 'log out', 'sign out', 'delete', 'remove', 'تسجيل الخروج', 'خروج', 'حذف', 'إزالة'],
+    this.exploreDeny = const [
+      'logout',
+      'log out',
+      'sign out',
+      'delete',
+      'remove',
+      'تسجيل الخروج',
+      'خروج',
+      'حذف',
+      'إزالة'
+    ],
   });
 
   /// Time to let animations finish after each action.
@@ -77,6 +97,9 @@ class FlowSettings {
 
   /// Run the screen checks after every step (not only on `check`).
   final bool checkEveryStep;
+
+  /// Screen check kinds disabled by the flow.
+  final Set<String> disabledChecks;
 
   /// Record frames for the run video.
   final bool video;
@@ -145,6 +168,12 @@ class FlowSettings {
         settleMs: (j['settle_ms'] as num?)?.toInt() ?? 600,
         timeoutMs: (j['timeout_ms'] as num?)?.toInt() ?? 20000,
         checkEveryStep: j['check_every_step'] != false,
+        disabledChecks: j['checks'] is Map
+            ? {
+                for (final e in (j['checks'] as Map).entries)
+                  if (e.value == false) e.key.toString()
+              }
+            : const <String>{},
         video: j['video'] != false,
         showTaps: j['show_taps'] != false,
         waitForData: j['wait_for_data'] != false,
@@ -153,33 +182,62 @@ class FlowSettings {
         device: DeviceSettings.parse(j['device']),
         missingPluginIsWarning: j['missing_plugin_is_warning'] == true,
         duplicateRequestMin: (j['duplicate_request_min'] as num?)?.toInt() ?? 2,
-        baseline: j['baseline'] == true ? 'flowcheck/baseline' : (j['baseline'] is String ? j['baseline'] as String : null),
+        baseline: j['baseline'] == true
+            ? 'flowcheck/baseline'
+            : (j['baseline'] is String ? j['baseline'] as String : null),
         updateBaseline: j['update_baseline'] == true,
         accessibility: j['accessibility'] == true,
         visualThreshold: (j['visual_threshold'] as num?)?.toDouble() ?? 0.5,
-        failOn: j['fail_on'] is List ? {for (final k in j['fail_on'] as List) k.toString()} : const {'overflow', 'exception', 'image_error'},
+        failOn: j['fail_on'] is List
+            ? {for (final k in j['fail_on'] as List) k.toString()}
+            : const {'overflow', 'exception', 'image_error'},
         matrix: CheckMatrix.parse(j['check_matrix']),
         window: _window(j['window']),
-        windowDpr: j['window'] is Map ? ((j['window'] as Map)['dpr'] as num?)?.toDouble() : null,
-        loaderTypes: j['loader_types'] is List ? {for (final t in j['loader_types'] as List) t.toString()} : const <String>{},
-        tappableTypes: j['tappable_types'] is List ? {for (final t in j['tappable_types'] as List) t.toString()} : const <String>{},
-        pageTypes: j['page_types'] is List ? {for (final t in j['page_types'] as List) t.toString()} : const <String>{},
+        windowDpr: j['window'] is Map
+            ? ((j['window'] as Map)['dpr'] as num?)?.toDouble()
+            : null,
+        loaderTypes: j['loader_types'] is List
+            ? {for (final t in j['loader_types'] as List) t.toString()}
+            : const <String>{},
+        tappableTypes: j['tappable_types'] is List
+            ? {for (final t in j['tappable_types'] as List) t.toString()}
+            : const <String>{},
+        pageTypes: j['page_types'] is List
+            ? {for (final t in j['page_types'] as List) t.toString()}
+            : const <String>{},
         exploreDeny: j['explore_deny'] is List
             ? [for (final w in j['explore_deny'] as List) w.toString()]
-            : const ['logout', 'log out', 'sign out', 'delete', 'remove', 'تسجيل الخروج', 'خروج', 'حذف', 'إزالة'],
+            : const [
+                'logout',
+                'log out',
+                'sign out',
+                'delete',
+                'remove',
+                'تسجيل الخروج',
+                'خروج',
+                'حذف',
+                'إزالة'
+              ],
       );
 }
 
 /// {"window": {"width": 390, "height": 844, "dpr": 3}} or {"window": [390, 844]}.
 (double, double)? _window(Object? v) {
-  if (v is List && v.length == 2 && v[0] is num && v[1] is num) return ((v[0] as num).toDouble(), (v[1] as num).toDouble());
-  if (v is Map && v['width'] is num && v['height'] is num) return ((v['width'] as num).toDouble(), (v['height'] as num).toDouble());
+  if (v is List && v.length == 2 && v[0] is num && v[1] is num)
+    return ((v[0] as num).toDouble(), (v[1] as num).toDouble());
+  if (v is Map && v['width'] is num && v['height'] is num)
+    return ((v['width'] as num).toDouble(), (v['height'] as num).toDouble());
   return null;
 }
 
 /// A whole flow file.
 class UiFlow {
-  UiFlow({required this.name, required this.steps, this.settings = const FlowSettings(), this.vars = const {}, this.description});
+  UiFlow(
+      {required this.name,
+      required this.steps,
+      this.settings = const FlowSettings(),
+      this.vars = const {},
+      this.description});
 
   final String name;
   final String? description;
@@ -189,15 +247,39 @@ class UiFlow {
   /// Values for ${name} placeholders.
   final Map<String, String> vars;
 
-  factory UiFlow.parse(String source) => FlowParser.parse(jsonDecode(source) as Map<String, dynamic>);
+  factory UiFlow.parse(String source) =>
+      FlowParser.parse(jsonDecode(source) as Map<String, dynamic>);
 }
 
 /// Reads the JSON shape into a [UiFlow]. Every error names the step it is in.
 class FlowParser {
   static const actions = <String>{
-    'tap', 'double_tap', 'long_press', 'enter_text', 'clear_text', 'expect', 'expect_gone', 'expect_count',
-    'wait', 'wait_until', 'scroll', 'scroll_until', 'swipe', 'drag', 'pull_to_refresh', 'back', 'dismiss_keyboard',
-    'check', 'screenshot', 'explore', 'set_device', 'network', 'set', 'repeat', 'if', 'log',
+    'tap',
+    'double_tap',
+    'long_press',
+    'enter_text',
+    'clear_text',
+    'expect',
+    'expect_gone',
+    'expect_count',
+    'wait',
+    'wait_until',
+    'scroll',
+    'scroll_until',
+    'swipe',
+    'drag',
+    'pull_to_refresh',
+    'back',
+    'dismiss_keyboard',
+    'check',
+    'screenshot',
+    'explore',
+    'set_device',
+    'network',
+    'set',
+    'repeat',
+    'if',
+    'log',
   };
 
   static UiFlow parse(Map<String, dynamic> j) {
@@ -207,7 +289,10 @@ class FlowParser {
       description: j['description'] as String?,
       steps: steps,
       settings: FlowSettings.parse(j),
-      vars: {for (final e in (j['vars'] as Map? ?? const {}).entries) e.key.toString(): e.value.toString()},
+      vars: {
+        for (final e in (j['vars'] as Map? ?? const {}).entries)
+          e.key.toString(): e.value.toString()
+      },
     );
   }
 
@@ -217,21 +302,31 @@ class FlowParser {
   }
 
   static StepSpec _step(Object? v, String where) {
-    if (v is! Map) throw FormatException('$where: a step is an object like {"tap": "Sign in"}');
+    if (v is! Map)
+      throw FormatException(
+          '$where: a step is an object like {"tap": "Sign in"}');
     final m = Map<String, dynamic>.from(v);
     final found = m.keys.where(actions.contains).toList();
-    if (found.isEmpty) throw FormatException('$where: no action in $m (known: ${actions.join(", ")})');
-    if (found.length > 1) throw FormatException('$where: one action per step, found ${found.join(" and ")}');
+    if (found.isEmpty)
+      throw FormatException(
+          '$where: no action in $m (known: ${actions.join(", ")})');
+    if (found.length > 1)
+      throw FormatException(
+          '$where: one action per step, found ${found.join(" and ")}');
     final action = found.single;
     return StepSpec(
       action: action,
       arg: m[action],
       raw: m,
       note: m['note'] as String?,
-      timeoutMs: (m['timeout_ms'] as num?)?.toInt() ?? (m['ms'] as num?)?.toInt(),
+      timeoutMs:
+          (m['timeout_ms'] as num?)?.toInt() ?? (m['ms'] as num?)?.toInt(),
       optional: m['optional'] == true,
-      children: m['steps'] != null ? _steps(m['steps'], '$where.steps') : (m['then'] != null ? _steps(m['then'], '$where.then') : const []),
-      elseChildren: m['else'] != null ? _steps(m['else'], '$where.else') : const [],
+      children: m['steps'] != null
+          ? _steps(m['steps'], '$where.steps')
+          : (m['then'] != null ? _steps(m['then'], '$where.then') : const []),
+      elseChildren:
+          m['else'] != null ? _steps(m['else'], '$where.else') : const [],
     );
   }
 }

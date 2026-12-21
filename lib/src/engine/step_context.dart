@@ -39,7 +39,7 @@ abstract class StepContext {
   DeviceSim get device;
 
   /// Waits until no API request is open and no loader is on screen.
-  Future<void> waitForData({int timeoutMs});
+  Future<void> waitForData({int timeoutMs, bool failOnTimeout = false});
 
   /// Moves the requests seen so far onto [r] and checks them.
   void collectNetwork(StepResult r);
