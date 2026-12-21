@@ -119,6 +119,7 @@ If the widget is below the fold, flowcheck scrolls it into view by itself.
 | `clear_text` | `{"clear_text": "Name"}` | empty a field |
 | `dismiss_keyboard` | `{"dismiss_keyboard": true}` | hide the keyboard |
 | `expect` | `{"expect": "Saved"}` | wait until it shows |
+| `expect_value` | `{"expect_value": "Email", "value": "qa@example.com"}` | wait for an exact text field value |
 | `expect_gone` | `{"expect_gone": {"type": "CircularProgressIndicator"}}` | wait until it's gone |
 | `expect_count` | `{"expect_count": {"type": "Card"}, "min": 1}` | count matches (`count`, `min`, `max`) |
 | `wait` | `{"wait": 1500}` | wait ms |
@@ -381,3 +382,21 @@ flutter test
 ```
 
 runs the package's own test suite (91 tests covering the flow parser, variables, targets, step results, baseline comparison, network conditions, accessibility checks, device/microphone mocks, CLI device picker, schema completeness, and HTML/JUnit/terminal writers).
+
+
+## Real devices and custom network transports
+
+Set `"device_mode": "real"` in a flow to leave platform plugins installed. The default is `"simulated"`. Real mode cannot be combined with `device` or `set_device`. Native permission dialogs and system UI still require an external platform automation tool or an operator. Use a dedicated test device and account. Flutter widget finders cannot control native dialogs.
+
+Dart `HttpClient` traffic is observed automatically on supported native platforms. For a custom transport, wrap the request in `NetworkWatch.trackExternal` from `package:flowcheck/flowcheck.dart` in your test build.
+
+```dart
+final response = await NetworkWatch.trackExternal(
+  method: 'GET',
+  url: uri,
+  send: () => nativeClient.get(uri),
+  status: (response) => response.statusCode,
+);
+```
+
+The wrapper participates in network waiting and simulated offline or slow conditions. Avoid wrapping requests already observed through `HttpClient`, since that records them twice. Common credential query parameters are redacted in reports. Other URL fields, screenshots and application logs may still contain sensitive data. Browser builds are not supported by the current `dart:io` runner.

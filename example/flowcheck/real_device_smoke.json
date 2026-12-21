@@ -1,0 +1,15 @@
+{
+  "name": "real_device_smoke",
+  "description": "Check the example UI and offline handling on a physical device.",
+  "device_mode": "real",
+  "video": false,
+  "steps": [
+    {"expect": "My profile"},
+    {"expect": "Sync profile"},
+    {"network": "offline"},
+    {"tap": "Sync profile"},
+    {"expect": "No internet connection"},
+    {"network": "normal"},
+    {"check": "screen"}
+  ]
+}

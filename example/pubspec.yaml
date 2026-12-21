@@ -16,6 +16,8 @@ dependencies:
   geolocator: ^13.0.1
 
 dev_dependencies:
+  flutter_driver:
+    sdk: flutter
   integration_test:
     sdk: flutter
   flowcheck:
