@@ -11,9 +11,11 @@ import 'plugin_channels.dart';
 /// any plugin channel answer what the flow says, and every call is logged on
 /// the step that caused it.
 class DeviceSim {
-  DeviceSim(this.tester, DeviceSettings? initial) : _s = initial ?? DeviceSettings();
+  DeviceSim(this.tester, DeviceSettings? initial, {this.real = false})
+      : _s = initial ?? DeviceSettings();
 
   final WidgetTester tester;
+  final bool real;
   DeviceSettings _s;
   String? _imagePath;
   final List<String> _log = [];
@@ -37,11 +39,13 @@ class DeviceSim {
       return;
     }
     _installed = true;
+    if (real) return;
     _channels = PluginChannels(() => _s, onCall: _log.add)..apply();
     await _applyPicker();
   }
 
   Future<void> change(DeviceSettings over) async {
+    if (real) throw StateError('set_device requires simulated device_mode');
     _s = _s.merge(over);
     _channels?.apply();
     await _applyPicker();
@@ -52,21 +56,27 @@ class DeviceSim {
     final bytes = _s.image;
     if (bytes != null) {
       _imagePath = await tester.runAsync(() async {
-        final f = File('${Directory.systemTemp.path}/flowcheck_pick_${DateTime.now().microsecondsSinceEpoch}.jpg');
+        final f = File(
+            '${Directory.systemTemp.path}/flowcheck_pick_${DateTime.now().microsecondsSinceEpoch}.jpg');
         await f.writeAsBytes(bytes);
         return f.path;
       });
     }
-    if (_realPicker == null && ImagePickerPlatform.instance is! FakeImagePicker) {
+    if (_realPicker == null &&
+        ImagePickerPlatform.instance is! FakeImagePicker) {
       _realPicker = ImagePickerPlatform.instance;
     }
-    ImagePickerPlatform.instance = FakeImagePicker(() => _s.imageCancel ? null : _imagePath, onCall: _log.add);
+    ImagePickerPlatform.instance = FakeImagePicker(
+        () => _s.imageCancel ? null : _imagePath,
+        onCall: _log.add);
   }
 
   /// From now on answer [channel] with null (no-op) so its later calls do not throw.
   void stubChannel(String channel) {
+    if (real) return;
     _channels?.stub(channel);
-    _log.add('plugin $channel has no implementation here; its next calls answer null');
+    _log.add(
+        'plugin $channel has no implementation here; its next calls answer null');
   }
 
   void dispose() {

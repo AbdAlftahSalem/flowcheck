@@ -72,7 +72,8 @@ void flowcheckTests(
         NetworkWatch.install();
         // The fake phone is ready before main() too, so plugins the app uses while starting
         // (secure storage, path_provider, preferences...) answer what the flow's "device" says.
-        startupDevice = DeviceSim(tester, flow.settings.device);
+        startupDevice = DeviceSim(tester, flow.settings.device,
+            real: flow.settings.realDevice);
         await startupDevice.install();
         try {
           await appMain();

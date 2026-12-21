@@ -143,6 +143,14 @@ class RunCommand implements CliCommand {
             'flow names must produce unique, non-empty report folder names: $name');
       }
     }
+    if (a.flag('chain')) {
+      final modes = {
+        for (final src in sources) (jsonDecode(src) as Map)['device_mode'] ?? 'simulated',
+      };
+      if (modes.length > 1) {
+        throw UsageException('chained flows must use the same device_mode');
+      }
+    }
     final envNames = <String>{};
     final envPattern = RegExp(
         r'\$\{env\.([A-Za-z_][A-Za-z0-9_]*)\}|\$env:([A-Za-z_][A-Za-z0-9_]*)');

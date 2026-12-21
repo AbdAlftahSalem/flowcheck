@@ -63,6 +63,7 @@ class FlowSettings {
     this.dataTimeoutMs = 15000,
     this.slowStepMs = 8000,
     this.device,
+    this.realDevice = false,
     this.missingPluginIsWarning = false,
     this.duplicateRequestMin = 2,
     this.baseline,
@@ -143,6 +144,9 @@ class FlowSettings {
   /// What the fake phone answers: camera, gallery, permissions, location, plugin channels.
   final DeviceSettings? device;
 
+  /// Use installed platform plugins without replacing their channels.
+  final bool realDevice;
+
   /// Logical window size (width, height) the app runs in, for hosts with no real phone
   /// screen (headless runs, desktop). Null: leave the host's size. Flow setting `window`.
   final (double, double)? window;
@@ -180,6 +184,7 @@ class FlowSettings {
         dataTimeoutMs: (j['data_timeout_ms'] as num?)?.toInt() ?? 15000,
         slowStepMs: (j['slow_step_ms'] as num?)?.toInt() ?? 8000,
         device: DeviceSettings.parse(j['device']),
+        realDevice: _realDevice(j),
         missingPluginIsWarning: j['missing_plugin_is_warning'] == true,
         duplicateRequestMin: (j['duplicate_request_min'] as num?)?.toInt() ?? 2,
         baseline: j['baseline'] == true
@@ -262,6 +267,7 @@ class FlowParser {
     'expect',
     'expect_gone',
     'expect_count',
+    'expect_value',
     'wait',
     'wait_until',
     'scroll',
@@ -284,11 +290,19 @@ class FlowParser {
 
   static UiFlow parse(Map<String, dynamic> j) {
     final steps = _steps(j['steps'], 'steps');
+    final settings = FlowSettings.parse(j);
+    bool hasDeviceChange(List<StepSpec> list) => list.any((step) =>
+        step.action == 'set_device' ||
+        hasDeviceChange(step.children) ||
+        hasDeviceChange(step.elseChildren));
+    if (settings.realDevice && hasDeviceChange(steps)) {
+      throw const FormatException('set_device requires device_mode simulated');
+    }
     return UiFlow(
       name: (j['name'] ?? 'flow').toString(),
       description: j['description'] as String?,
       steps: steps,
-      settings: FlowSettings.parse(j),
+      settings: settings,
       vars: {
         for (final e in (j['vars'] as Map? ?? const {}).entries)
           e.key.toString(): e.value.toString()
@@ -329,4 +343,16 @@ class FlowParser {
           m['else'] != null ? _steps(m['else'], '$where.else') : const [],
     );
   }
+}
+
+bool _realDevice(Map<String, dynamic> json) {
+  final mode = json['device_mode'] ?? 'simulated';
+  if (mode != 'simulated' && mode != 'real') {
+    throw const FormatException('device_mode must be simulated or real');
+  }
+  if (mode == 'real' && json['device'] != null) {
+    throw const FormatException(
+        'device settings cannot be used with device_mode real');
+  }
+  return mode == 'real';
 }

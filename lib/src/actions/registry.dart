@@ -16,7 +16,7 @@ class ActionRegistry {
     for (final a in const <FlowAction>[
       TapAction(), DoubleTapAction(), LongPressAction(), SwipeAction(), DragAction(),
       EnterTextAction(), ClearTextAction(), DismissKeyboardAction(),
-      ExpectAction(), ExpectGoneAction(), ExpectCountAction(),
+      ExpectAction(), ExpectGoneAction(), ExpectCountAction(), ExpectValueAction(),
       ScrollAction(), ScrollUntilAction(), PullToRefreshAction(),
       BackAction(),
       WaitAction(), WaitUntilAction(), SetAction(), RepeatAction(), IfAction(), LogAction(),

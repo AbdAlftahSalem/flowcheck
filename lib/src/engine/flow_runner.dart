@@ -29,7 +29,9 @@ class FlowRunner implements StepContext {
         recorder = FrameRecorder(tester,
             enabled: flow.settings.video, drawTap: !flow.settings.showTaps),
         taps = TapOverlay(tester, enabled: flow.settings.showTaps),
-        device = device ?? DeviceSim(tester, flow.settings.device),
+        device = device ??
+            DeviceSim(tester, flow.settings.device,
+                real: flow.settings.realDevice),
         report = FlowReport(flow.name, description: flow.description);
 
   @override
@@ -134,6 +136,10 @@ class FlowRunner implements StepContext {
   void collectNetwork(StepResult r) {
     for (final c in NetworkWatch.current?.takeLog() ?? const <NetCall>[]) {
       r.network.add(c.toJson());
+      if (c.failed && !c.offline) {
+        r.problems
+            .add(Problem('network_error', '${c.method} ${c.url.path} failed'));
+      }
       final st = c.status;
       if (st != null && st >= 400) {
         r.problems.add(
@@ -191,7 +197,8 @@ class FlowRunner implements StepContext {
       await device.install();
       errors.onMissingPlugin = device.stubChannel;
       NetworkWatch.current?.condition = const NetCondition();
-      errors.countMissingPlugins = flow.settings.missingPluginIsWarning;
+      errors.countMissingPlugins =
+          flow.settings.realDevice || flow.settings.missingPluginIsWarning;
       for (final s in flow.steps) {
         _top++;
         final ok = await _runStep(s, '$_top', 0);
