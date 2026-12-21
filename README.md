@@ -158,6 +158,7 @@ The same screen is re-laid-out at each size and font scale, without restarting t
 |---|---|---|
 | `settle_ms` | 600 | time to let animations finish after each action |
 | `timeout_ms` | 20000 | default wait for `expect`, `tap`… |
+| `checks` | none disabled | disable individual render checks, for example `{"small_tap_target": false}` |
 | `check_every_step` | true | run the screen checks after every step |
 | `video` | true | record the run video |
 | `show_taps` | true | a blue ring on the phone screen itself where each tap lands, so you can follow the run live |
@@ -185,9 +186,15 @@ dart run flowcheck validate flowcheck/*.json   # check files without running
 dart run flowcheck schema                      # print the JSON schema
 ```
 
-Options: `-d <device>`, `--pick` (interactive arrow-key device/emulator picker; also opens automatically when `-d` is omitted in a terminal with multiple targets, and launches unlaunched emulators automatically), `--chain`, `--entry <file>` (the file whose `main()` starts the app, default `lib/main.dart`, e.g. `lib/main_dev.dart`), `--flavor <name>`, `--out <dir>`, `--dart-define K=V`, `--no-video`, `--keep-frames`, `--open`.
+Options: `--clear-data` (deletes Android app data before each flow), `-d <device>`, `--pick` (interactive arrow-key device/emulator picker; also opens automatically when `-d` is omitted in a terminal with multiple targets, and launches unlaunched emulators automatically), `--chain`, `--entry <file>` (the file whose `main()` starts the app, default `lib/main.dart`, e.g. `lib/main_dev.dart`), `--flavor <name>`, `--out <dir>`, `--dart-define K=V`, `--no-video`, `--keep-frames`, `--open`.
 
-Exit code is 0 when every step passed, so it drops straight into CI.
+Each flow normally starts in a separate test process. Persistent app data remains on the device. Use `--clear-data` to explicitly erase Android app data before each flow. For flavored builds supply `--app-id <actual.android.id>`. This deletes local logins and drafts. `--chain` runs flows in one app session and cannot be combined with `--clear-data`.
+
+Exit code is 0 when all flows complete without failed steps. Missing reports and Flutter process failures also produce a nonzero exit code.
+
+Environment placeholders are forwarded to the test device through Flutter compile-time defines. Treat build artifacts and reports as sensitive. Screenshots, app logs, network URLs and values displayed by the app may contain personal data. Use dedicated test accounts.
+
+The runner interacts with Flutter widgets. Native system dialogs and platform views require platform-specific automation or supported simulated plugins. Network monitoring covers Dart `HttpClient` traffic. Native networking and browser requests may be invisible to it.
 
 While it works, flowcheck says what it is doing: dim phase lines while the app builds and installs, then a section per flow with one aligned row per step (✓ passed, ▲ warnings, ✗ failed), an aligned summary table at the end, and a heartbeat with the elapsed time during long silent stretches (a first build can take many minutes). Colors fall back to plain ASCII on consoles that cannot show them. The full raw output always lands in `flutter_output.log` under `--out` (default `flowcheck_report/`).
 
