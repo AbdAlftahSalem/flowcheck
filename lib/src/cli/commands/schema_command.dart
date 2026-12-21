@@ -146,6 +146,7 @@ class SchemaCommand implements CliCommand {
         'vars': {'type': 'object', 'additionalProperties': {'type': 'string'}},
         'settle_ms': {'type': 'integer'},
         'timeout_ms': {'type': 'integer'},
+        'checks': {'type': 'object', 'additionalProperties': {'type': 'boolean'}},
         'check_every_step': {'type': 'boolean'},
         'video': {'type': 'boolean'},
         'window': {
@@ -191,7 +192,7 @@ class SchemaCommand implements CliCommand {
               'missing_plugin',
               'api_error',
               'duplicate_request',
-              'visual_diff',
+              'visual_change',
               'text_contrast',
               'unlabeled_button',
             ],

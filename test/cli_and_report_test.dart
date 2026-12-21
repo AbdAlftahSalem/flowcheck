@@ -56,7 +56,7 @@ void main() {
       expect(devProps.keys, containsAll(['permissions', 'image', 'audio', 'location', 'channels']));
 
       final failEnum = (((props['fail_on'] as Map)['items'] as Map)['enum'] as List);
-      expect(failEnum, containsAll(['overflow', 'visual_diff', 'text_contrast', 'unlabeled_button']));
+      expect(failEnum, containsAll(['overflow', 'visual_change', 'text_contrast', 'unlabeled_button']));
     });
   });
 
