@@ -67,7 +67,7 @@ dev_dependencies:
     sdk: flutter
   flutter_driver:        # only needed for phones and emulators
     sdk: flutter
-  flowcheck: ^0.4.0
+  flowcheck: ^0.5.0
 ```
 
 2. `flutter pub get`
