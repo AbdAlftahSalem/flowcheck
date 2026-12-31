@@ -51,8 +51,7 @@ dev_dependencies:
     sdk: flutter
   flutter_driver:        # only needed for phones and emulators
     sdk: flutter
-  flowcheck:
-    git: https://github.com/AbdAlftahSalem/flowcheck.git
+  flowcheck: ^0.4.0
 ```
 
 2. `flutter pub get`
@@ -348,7 +347,7 @@ smoothing are ignored. Accept the new look with:
 dart run flowcheck run flowcheck/profile.json -d linux --update-baseline
 ```
 
-Commit the baseline folder so the whole team compares against the same pictures.
+Commit the baseline folder so the whole team compares against the same pictures. Baselines are platform-specific (font rendering differs between Linux, Windows and macOS), so generate and compare them on the same platform your CI uses.
 Desktop runs only (a phone has no project folder).
 
 ## Offline and slow network
@@ -381,7 +380,7 @@ Or enable it for every `check` step with `"accessibility": true` at the top of t
 flutter test
 ```
 
-runs the package's own test suite (91 tests covering the flow parser, variables, targets, step results, baseline comparison, network conditions, accessibility checks, device/microphone mocks, CLI device picker, schema completeness, and HTML/JUnit/terminal writers).
+runs the package's own test suite (102 tests covering the flow parser, variables, targets, step results, baseline comparison, network conditions, accessibility checks, device/microphone mocks, CLI device picker, schema completeness, and HTML/JUnit/terminal writers).
 
 
 ## Real devices and custom network transports

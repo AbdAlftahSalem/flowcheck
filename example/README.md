@@ -44,7 +44,7 @@ for CI.
 dev_dependencies:
   integration_test:
     sdk: flutter
-  flowcheck: ^0.3.0
+  flowcheck: ^0.4.0
 ```
 
 Then run `dart run flowcheck init` in your app and edit `flowcheck/login.json`. The

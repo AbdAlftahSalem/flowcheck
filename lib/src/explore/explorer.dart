@@ -154,8 +154,18 @@ class ExploreAction extends FlowAction {
       if (find.descendant(of: find.byElementPredicate((x) => x == e), matching: find.byType(EditableText)).evaluate().isNotEmpty) continue;
       String? label;
       if (w is IconButton && w.tooltip != null) label = w.tooltip;
+      if (w is FloatingActionButton && w.tooltip != null) label = w.tooltip;
       label ??= _firstText(e);
-      label ??= w is IconButton ? 'icon button' : null;
+      label ??= _tooltipOrSemanticsLabel(e);
+      // An icon-only button has no text to tap by name, but explore taps by
+      // position, so a generic label is enough to include it.
+      label ??= w is IconButton
+          ? 'icon button'
+          : w is FloatingActionButton
+              ? 'floating action button'
+              : w is ButtonStyleButton || tappableTypes.contains(w.runtimeType.toString())
+                  ? 'button'
+                  : null;
       if (label == null) continue;
       final low = label.toLowerCase();
       if (deny.any(low.contains)) continue;
@@ -183,6 +193,25 @@ class ExploreAction extends FlowAction {
       return true;
     });
     return inside;
+  }
+
+  /// A tooltip message or semantics label inside the button, for icon-only
+  /// buttons whose text (if any) is not a visible [Text] widget.
+  static String? _tooltipOrSemanticsLabel(Element e) {
+    String? found;
+    void walk(Element x) {
+      if (found != null) return;
+      final w = x.widget;
+      if (w is Tooltip && w.message?.isNotEmpty == true) {
+        found = w.message;
+      } else if (w is Semantics && w.properties.label?.isNotEmpty == true) {
+        found = w.properties.label;
+      }
+      x.visitChildren(walk);
+    }
+
+    e.visitChildren(walk);
+    return found;
   }
 
   static String? _firstText(Element e) {
