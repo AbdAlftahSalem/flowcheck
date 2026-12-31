@@ -59,7 +59,7 @@ Choose what fails a run with `"fail_on": ["overflow", "exception", "clipped_text
 
 ## Set up with your AI assistant (copy-paste prompt)
 
-Don't want to read the setup below? Copy this prompt into your AI assistant (ChatGPT, Claude, Cursor, Copilot…) while it's open on your Flutter project, and it will wire up flowcheck for you:
+Don't want to read the setup below? Copy this prompt into your AI assistant (ChatGPT, Claude, Cursor, Copilot…) while it's open on your Flutter project, and it will wire up flowcheck for you and add a CI job that runs the flows on every push:
 
 ```
 Integrate flowcheck into this Flutter project. Follow these steps exactly:
@@ -93,7 +93,38 @@ Integrate flowcheck into this Flutter project. Follow these steps exactly:
    read the official docs at https://pub.dev/packages/flowcheck and
    the source at https://github.com/AbdAlftahSalem/flowcheck first.
    Do not guess flow syntax — use only documented actions and fields.
-9. Show me the final summary table when you are done.
+9. Set up CI/CD for this project.
+   - Add .github/workflows/flowcheck.yml (GitHub Actions). If this project
+     is hosted on GitLab or builds on Codemagic, do the same job there
+     instead and skip the GitHub file. The job runs on push and on
+     pull_request and does, in this order:
+       * check out the repo and set up Flutter with
+         subosito/flutter-action@v2 (channel: stable, cache: true)
+       * flutter pub get
+       * flutter analyze --no-fatal-infos, and flutter test when the
+         project has tests
+       * run the flows headless: dart run flowcheck run flowcheck/ -d vm
+       * upload flowcheck_report/ as an artifact with if: always(), so
+         every screenshot and the run video stay available on a red run
+   - The job must fail when a flow fails: flowcheck exits nonzero on a
+     failed step, so do not add `|| true`, `continue-on-error`, or a
+     trailing `; exit 0`.
+   - Put the test account password in an Actions secret (Settings →
+     Secrets and variables → Actions), pass it to the run step as an env
+     variable, and keep `${env.APP_PASSWORD}` in the flow file. Never
+     write the password into the workflow or the flow.
+   - Add flowcheck_report/ to .gitignore.
+   - Keep flowcheck_report/junit.xml: a JUnit reporter action (for
+     example mikepenz/action-junit-report) or GitLab / Codemagic can list
+     every step by name instead of one job.
+   - CD: only if this project already deploys from CI (Play Store,
+     Firebase App Distribution, a web host, Codemagic), run the flows
+     before the deploy step and keep the deploy blocked when they fail.
+     If there is no deploy target yet, do not invent one. Stop and ask me
+     where this app deploys.
+10. Push the workflow and show me the Actions run link. If it is red,
+    fix what is actually wrong (the flow file or the app) and push again.
+11. Show me the final summary table when you are done.
 ```
 
 ---
@@ -256,6 +287,39 @@ Environment placeholders are forwarded to the test device through Flutter compil
 The runner interacts with Flutter widgets. Native system dialogs and platform views require platform-specific automation or supported simulated plugins. Network monitoring covers Dart `HttpClient` traffic. Native networking and browser requests may be invisible to it.
 
 While it works, flowcheck says what it is doing: dim phase lines while the app builds and installs, then a section per flow with one aligned row per step (✓ passed, ▲ warnings, ✗ failed), an aligned summary table at the end, and a heartbeat with the elapsed time during long silent stretches (a first build can take many minutes). Colors fall back to plain ASCII on consoles that cannot show them. The full raw output always lands in `flutter_output.log` under `--out` (default `flowcheck_report/`).
+
+---
+
+## Run it in CI
+
+Headless (`-d vm`) needs no emulator, and a failed step makes the command exit nonzero, so a workflow is short:
+
+```yaml
+name: flowcheck
+on: [push, pull_request]
+jobs:
+  flows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart run flowcheck run flowcheck/ -d vm
+        env:
+          APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flowcheck-report
+          path: flowcheck_report/
+```
+
+`APP_PASSWORD` is the secret the flow reads as `${env.APP_PASSWORD}`, so no password is in the repo. The artifact keeps every screenshot and the run video even when the job is red, and `flowcheck_report/junit.xml` lets a reporter action (for example `mikepenz/action-junit-report`) or GitLab / Codemagic list each step by name.
+
+If a plugin in your app needs a real device (camera, Bluetooth, push), `-d vm` cannot run it. Run the same command on an emulator with `reactivecircus/android-emulator-runner`, or on Codemagic, instead of dropping the check.
 
 ---
 
