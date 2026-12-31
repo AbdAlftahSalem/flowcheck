@@ -99,11 +99,37 @@ class ErrorCollector {
     return Problem('exception', '${lib.isEmpty ? '' : '[$lib] '}$first');
   }
 
+  /// The widget that owns the overflowing render object, when Flutter names it.
+  ///
+  /// Two shapes reach here. While the run is collecting errors, the details
+  /// carry a `debugCreator` node that starts with the widget type
+  /// (`debugCreator: Row ← KeyedSubtree ← …`). Once Flutter's own error
+  /// handler has rewritten them, it is a block instead:
+  /// `The relevant error-causing widget was:` and then `Row Row:file:///…:12:34`.
+  /// Everything else in the collector is prose (hints, the RenderFlex dump) and
+  /// is never read as a widget name — that is where "The" used to come from.
   static String? _creator(FlutterErrorDetails d) {
+    const type = r'[A-Za-z_$][\w$]*';
     try {
-      for (final n in d.informationCollector?.call() ?? const <DiagnosticsNode>[]) {
-        final s = n.toStringDeep();
-        final m = RegExp(r'The relevant error-causing widget was:\s*\n?\s*(\w+)').firstMatch(s) ?? RegExp(r'^\s*(\w+)\s', multiLine: true).firstMatch(s);
+      final nodes = d.informationCollector?.call() ?? const <DiagnosticsNode>[];
+      for (final n in nodes) {
+        final name = n.name ?? '';
+        // The collector's own creator node, before Flutter rewrites it.
+        if (name == 'debugCreator') {
+          final m = RegExp('debugCreator:\\s*($type)').firstMatch(n.toStringDeep());
+          if (m != null) return m.group(1);
+        }
+        // Flutter's printed shape: the header, then the widget in the child node.
+        if (name.startsWith('The relevant error-causing widget was')) {
+          for (final child in n.getChildren()) {
+            final m = RegExp('^\\s*($type)').firstMatch(child.toStringDeep());
+            if (m != null) return m.group(1);
+          }
+        }
+      }
+      // Details built by hand: the widget type sits right before its creation location.
+      for (final n in nodes) {
+        final m = RegExp('($type):(?:file|package|dart):').firstMatch(n.toStringDeep());
         if (m != null) return m.group(1);
       }
     } catch (_) {}
