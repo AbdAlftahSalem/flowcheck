@@ -1,3 +1,7 @@
+## 0.5.1
+
+- Docs: the README now starts with a copy-paste prompt for AI assistants that wires flowcheck into a Flutter project end to end (dependencies, `init`, aligning the sample flow to the real UI, validate, headless run, reading the report), and points the assistant at the pub.dev page and source repo instead of guessing flow syntax. No code changes.
+
 ## 0.5.0
 
 - **Redesigned HTML report**: gradient header with logo, status pill, device/duration meta chips and a back link to the index; stat cards plus a segmented passed/warned/failed progress bar; a sticky filter toolbar with per-status counts and text search over steps; timeline step cards with SVG status nodes, phone-framed screenshots (no more stretched cards with empty space), problem-kind badges, device/wait/visual-change chips, a collapsible run video, and dark-mode support (`prefers-color-scheme`). The index page gets overall summary stats and flow cards with progress segments. Icons are inline SVG — the web report contains no emojis (terminal output is unchanged).

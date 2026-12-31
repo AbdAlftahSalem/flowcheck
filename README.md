@@ -69,7 +69,7 @@ Integrate flowcheck into this Flutter project. Follow these steps exactly:
        sdk: flutter
      flutter_driver:        # only needed for phones and emulators
        sdk: flutter
-     flowcheck: ^0.5.0
+     flowcheck: ^0.5.1
 2. Run `flutter pub get`.
 3. Run `dart run flowcheck init` to generate flowcheck/login.json and the
    JSON schema. Then read lib/main.dart (and the screens it opens) and
@@ -108,7 +108,7 @@ dev_dependencies:
     sdk: flutter
   flutter_driver:        # only needed for phones and emulators
     sdk: flutter
-  flowcheck: ^0.5.0
+  flowcheck: ^0.5.1
 ```
 
 2. `flutter pub get`

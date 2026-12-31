@@ -1,6 +1,6 @@
 name: flowcheck
 description: Describe a user flow in JSON and flowcheck drives the real Flutter app through it (tap, type, expect), checks every screen, and writes a report with screenshots.
-version: 0.5.0
+version: 0.5.1
 homepage: https://github.com/AbdAlftahSalem/flowcheck
 repository: https://github.com/AbdAlftahSalem/flowcheck
 issue_tracker: https://github.com/AbdAlftahSalem/flowcheck/issues
