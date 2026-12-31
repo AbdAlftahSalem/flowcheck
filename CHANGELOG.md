@@ -1,5 +1,6 @@
 ## Unreleased
 
+- **Fix**: an overflow now names the widget that caused it (`Row`, `Column`) in the report. It used to come out as "The", the first word of the hint Flutter prints under the error.
 - **Strict flow files**: a key flowcheck does not know is now an error with a suggestion (`"timout_ms"` -> did you mean `"timeout_ms"`?) instead of being silently ignored, and a value of the wrong type (`"timeout_ms": "3000"`) is a readable `FormatException` instead of a raw Dart crash. This covers step keys, target objects, flow settings, `check_matrix`, `window` and `device`.
 - **Icons**: `{"icon": "..."}` now accepts 50+ Material icon names (was 22, including `camera`), and an unknown name fails in `validate` with the supported list instead of waiting for a 20 s timeout.
 - **CLI**: an unexpected error prints one line instead of a stack trace (`FLOWCHECK_DEBUG=1` brings the trace back).
