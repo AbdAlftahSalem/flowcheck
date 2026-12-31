@@ -61,7 +61,10 @@ void flowcheckTests(
               : (390.0, 844.0));
       if (!started && win != null) {
         // A phone-sized window for hosts that have none (headless runs, desktop).
-        final dpr = flow.settings.windowDpr ?? tester.view.devicePixelRatio;
+        // DPR 1 by default: inheriting the host's ratio (3.0 on some Windows
+        // setups) makes captures crop the top-left of a 3x surface instead of
+        // the whole screen, and makes screenshots differ per machine.
+        final dpr = flow.settings.windowDpr ?? 1.0;
         tester.view.devicePixelRatio = dpr;
         tester.view.physicalSize = Size(win.$1 * dpr, win.$2 * dpr);
       }

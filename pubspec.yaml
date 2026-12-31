@@ -10,6 +10,18 @@ topics:
   - ui-testing
   - automation
 
+screenshots:
+  - description: "Colored terminal run view: one row per step, with a summary table"
+    path: images/terminal.png
+  - description: "HTML report: every step with its screenshot, device answers and timings"
+    path: images/report.png
+  - description: "Example app screen captured during a flow run"
+    path: images/app-light.png
+  - description: "Dark-mode variant of the same screen, checked by flowcheck"
+    path: images/app-dark.png
+  - description: "Arabic (RTL) variant of the same screen, checked by flowcheck"
+    path: images/app-ar.png
+
 environment:
   sdk: ">=3.4.0 <4.0.0"
   flutter: ">=3.22.0"

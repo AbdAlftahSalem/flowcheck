@@ -1,6 +1,7 @@
 ## 0.4.0
 
 - **Fix**: `explore` now finds icon-only buttons (a `FloatingActionButton` or Material button with only an icon) via their tooltip/semantics label instead of skipping them for having no text.
+- **Fix**: synthetic-window screenshots on hosts whose device pixel ratio is not 1 (e.g. Windows display scaling at 300%) cropped the top-left of a scaled-up surface instead of capturing the whole screen. The default window now uses DPR 1 (unless a flow sets `window.dpr`), so captures are full-frame and consistent across machines, and README screenshots were added.
 - **Offline and slow network simulation** (`network` action): `{"network": "offline"}`, `{"network": "slow", "delay_ms": 3000}`, optional `"only": "/orders"` substring filter, and `{"network": "normal"}`. Offline requests throw `SocketException` and display cleanly as `offline` in the HTML report.
 - **Accessibility checks**: WCAG text contrast (`text_contrast`) and unlabeled interactive controls (`unlabeled_button`), enabled per step (`{"check": "screen", "accessibility": true}`) or flow-wide (`"accessibility": true`).
 - **Interactive CLI device & emulator picker**: new `flowcheck devices` command (with `--json`) and `--pick` flag on `run` (plus automatic prompt when `-d` is omitted in an interactive terminal with multiple targets). Discovers connected phones, running emulators/simulators, desktop, web, and unlaunched emulators (deduplicated), with arrow-key (`↑`/`↓`, `j`/`k`) selection, numbered fallback for legacy consoles, and automatic launch-and-wait for unlaunched emulators.

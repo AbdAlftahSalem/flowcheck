@@ -21,6 +21,22 @@ report: flowcheck_report/index.html
 
 You don't write test code. flowcheck writes the integration test for you, runs it, and brings the results back.
 
+## Screenshots
+
+The terminal run view:
+
+![Terminal output of a flow run](images/terminal.png)
+
+The example app, driven by [`example/flowcheck/camera_and_location.json`](example/flowcheck/camera_and_location.json) and [`themes_and_rtl.json`](example/flowcheck/themes_and_rtl.json):
+
+| ![Light mode](images/app-light.png) | ![Dark mode](images/app-dark.png) | ![Arabic (RTL)](images/app-ar.png) |
+|---|---|---|
+| Light | Dark mode | Arabic (RTL) |
+
+The HTML report for the same run — every step with its screenshot, the answers the fake device gave, and timings:
+
+![HTML report](images/report.png)
+
 ---
 
 ## What it checks on every screen
