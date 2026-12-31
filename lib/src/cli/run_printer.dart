@@ -25,7 +25,17 @@ class Term {
   final bool ansi;
 
   /// Picks the mode for the console this process writes to.
-  factory Term.pick() => Term(ansi: stdout.hasTerminal && stdout.supportsAnsiEscapes);
+  ///
+  /// Honors the standard `NO_COLOR` (any value, even empty, turns colors
+  /// off) and `FORCE_COLOR` (a value other than `0` turns them on, even
+  /// when piped). Otherwise colors follow the terminal's own capability.
+  factory Term.pick() {
+    final env = Platform.environment;
+    if (env.containsKey('NO_COLOR')) return const Term(ansi: false);
+    final force = env['FORCE_COLOR'];
+    if (force != null && force != '0') return const Term(ansi: true);
+    return Term(ansi: stdout.hasTerminal && stdout.supportsAnsiEscapes);
+  }
 
   String _c(String code, String s) => ansi ? '\x1B[${code}m$s\x1B[0m' : s;
 
@@ -34,6 +44,15 @@ class Term {
   String green(String s) => _c('32', s);
   String red(String s) => _c('31', s);
   String yellow(String s) => _c('33', s);
+  String cyan(String s) => _c('36', s);
+
+  /// The brand accent: bold cyan, for headers and titles.
+  String accent(String s) => _c('1;36', s);
+
+  /// Bold success/warning/failure, for the summary counts.
+  String success(String s) => _c('1;32', s);
+  String danger(String s) => _c('1;31', s);
+  String warnStrong(String s) => _c('1;33', s);
 
   String get pass => ansi ? green('✓') : '[ok]';
   String get warn => ansi ? yellow('▲') : '[!]';
@@ -77,7 +96,11 @@ class RunPrinter {
   static const heartbeatAfter = Duration(seconds: 15);
 
   /// The run's header line, printed once before flutter starts.
-  String banner(int flowCount, String device) => term.bold('flowcheck · $flowCount flow${flowCount == 1 ? '' : 's'} · $device');
+  String banner(int flowCount, String device) {
+    final what = '$flowCount flow${flowCount == 1 ? '' : 's'} · $device';
+    if (!term.ansi) return 'flowcheck · $what';
+    return '${term.accent('◆ flowcheck')}  ${term.dim(what)}';
+  }
 
   /// The echo prefix a phone adds to everything the app prints.
   static final _deviceEcho = RegExp('^[A-Z]/flutter \\(\\s*\\d+\\): ');
@@ -141,7 +164,8 @@ class RunPrinter {
       _flowCount = int.tryParse(parts[1]) ?? _flowCount;
     }
     phase = 'running flows';
-    return '\n${term.bold('flow $idx · $_flowName')}';
+    if (!term.ansi) return '\nflow $idx · $_flowName';
+    return '\n${term.accent('▸ flow $idx · $_flowName')}';
   }
 
   /// Reformats the engine's step lines. The "step started" marker only says a
@@ -168,7 +192,8 @@ class RunPrinter {
       desc = desc.substring(0, cut);
     }
     if (status == 'skip') desc = term.dim(desc);
-    final row = '  $icon $num  $desc';
+    final paintedNum = term.ansi ? term.dim(num) : num;
+    final row = '  $icon $paintedNum  $desc';
     if (problems.isEmpty) return row;
     final indent = ' ' * (term.ansi ? 9 : 12);
     return '$row\n${problems.map((p) => '$indent${term.dim('· $p')}').join('\n')}';
@@ -251,14 +276,15 @@ List<String> summaryLines(Term term, List<Map<String, dynamic>> reports, String 
 
   final lines = <String>[
     '',
-    term.bold('  ${'Flow'.padRight(nameW)}  ${'Steps'.padLeft(5)}  ${'Passed'.padLeft(6)}  ${'Warned'.padLeft(6)}  ${'Failed'.padLeft(6)}  ${'Skipped'.padLeft(7)}'),
+    term.accent('  ${'Flow'.padRight(nameW)}  ${'Steps'.padLeft(5)}  ${'Passed'.padLeft(6)}  ${'Warned'.padLeft(6)}  ${'Failed'.padLeft(6)}  ${'Skipped'.padLeft(7)}'),
   ];
   var failed = 0, warned = 0;
   for (final r in reports) {
     final p = n(r, 'passed'), w = n(r, 'warned'), f = n(r, 'failed'), s = n(r, 'skipped');
     failed += f;
     warned += w;
-    final name = '${r['flow']}'.padRight(nameW);
+    final rawName = '${r['flow']}'.padRight(nameW);
+    final name = f > 0 ? term.bold(rawName) : rawName;
     final steps = cell('${p + w + f + s}', 5);
     final passedCol = countCell(p, 6, term.green);
     final warnedCol = countCell(w, 6, term.yellow);
@@ -266,9 +292,11 @@ List<String> summaryLines(Term term, List<Map<String, dynamic>> reports, String 
     final skippedCol = s == 0 ? cell(term.ansi ? '–' : '-', 7, term.ansi ? term.dim : null) : cell('$s', 7);
     lines.add('  $name  $steps  $passedCol  $warnedCol  $failedCol  $skippedCol');
   }
+  final failedTxt = failed > 0 ? term.danger('$failed failed') : term.success('$failed failed');
+  final warnedTxt = warned > 0 ? term.warnStrong('$warned warned') : term.dim('$warned warned');
   lines
     ..add('')
-    ..add('  ${failed > 0 ? term.fail : term.pass} $failed failed · ${term.warn} $warned warned')
-    ..add(term.dim('  open $reportPath for screenshots, videos and timings'));
+    ..add('  ${failed > 0 ? term.fail : term.pass} $failedTxt · ${term.warn} $warnedTxt')
+    ..add(term.dim('  ${term.ansi ? '→ ' : ''}open $reportPath for screenshots, videos and timings'));
   return lines;
 }

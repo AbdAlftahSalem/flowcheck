@@ -28,7 +28,8 @@ class DevicesCommand implements CliCommand {
       return 0;
     }
     final term = Term.pick();
-    stdout.writeln(term.bold('flowcheck · ${targets.length} target${targets.length == 1 ? '' : 's'} found'));
+    final what = '${targets.length} target${targets.length == 1 ? '' : 's'} found';
+    stdout.writeln(term.ansi ? '${term.accent('◆ flowcheck')}  ${term.dim(what)}' : 'flowcheck · $what');
     stdout.writeln('');
     for (final line in DevicePicker.formatTable(targets, term: term)) {
       stdout.writeln(line);

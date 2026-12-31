@@ -35,7 +35,7 @@ void main() {
   group('flow headers', () {
     test('parses the marker into a bold section header', () {
       expect(RunPrinter(term: plain).line('FLOWCHECK_FLOW 3/18 livestock'), '\nflow 3/18 · livestock');
-      expect(RunPrinter(term: ansi).line('FLOWCHECK_FLOW 3/18 livestock'), '\n\x1B[1mflow 3/18 · livestock\x1B[0m');
+      expect(RunPrinter(term: ansi).line('FLOWCHECK_FLOW 3/18 livestock'), '\n\x1B[1;36m▸ flow 3/18 · livestock\x1B[0m');
     });
 
     test('remembers the current flow for the heartbeat', () {
@@ -57,12 +57,12 @@ void main() {
     test('gives each problem its own dim sub-row', () {
       final p = RunPrinter(term: ansi);
       expect(p.line('FLOWCHECK ⚠️ 2 tap "Login" — slow_step: took 5.2s | duplicate_request: GET /x sent 2 times in one step'),
-          '  \x1B[33m▲\x1B[0m   2  tap "Login"\n         \x1B[2m· slow_step: took 5.2s\x1B[0m\n         \x1B[2m· duplicate_request: GET /x sent 2 times in one step\x1B[0m');
+          '  \x1B[33m▲\x1B[0m \x1B[2m  2\x1B[0m  tap "Login"\n         \x1B[2m· slow_step: took 5.2s\x1B[0m\n         \x1B[2m· duplicate_request: GET /x sent 2 times in one step\x1B[0m');
     });
 
     test('dims a skipped step', () {
       final p = RunPrinter(term: ansi);
-      expect(p.line('FLOWCHECK ⏭️ 4 see "Premium"'), '  \x1B[2m–\x1B[0m   4  \x1B[2msee "Premium"\x1B[0m');
+      expect(p.line('FLOWCHECK ⏭️ 4 see "Premium"'), '  \x1B[2m–\x1B[0m \x1B[2m  4\x1B[0m  \x1B[2msee "Premium"\x1B[0m');
     });
 
     test('drops the step-started marker (the heartbeat covers running steps)', () {

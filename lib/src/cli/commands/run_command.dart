@@ -85,7 +85,7 @@ class RunCommand implements CliCommand {
         }
         sources.add(src);
       } on FormatException catch (e) {
-        stderr.writeln('✗ ${e.message}');
+        stderr.writeln(Term.pick().red('✗ ${e.message}'));
         return 65;
       }
     }

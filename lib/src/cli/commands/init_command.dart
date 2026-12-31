@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../model/flow.dart';
+import '../run_printer.dart' show Term;
 import 'command.dart';
 import 'schema_command.dart';
 
@@ -15,6 +16,8 @@ class InitCommand implements CliCommand {
 
   @override
   Future<int> run(List<String> args) async {
+    final term = Term.pick();
+    final ok = term.ansi ? '${term.green('✓')} ' : '';
     final dir = Directory('flowcheck')..createSync(recursive: true);
     final example = File('${dir.path}/login.json');
     if (!example.existsSync()) {
@@ -34,16 +37,16 @@ class InitCommand implements CliCommand {
           {'explore': 'screen', 'max': 10},
         ],
       }));
-      stdout.writeln('created ${example.path}');
+      stdout.writeln('$ok${term.bold('created')} ${example.path}');
     }
     File('${dir.path}/flowcheck.schema.json').writeAsStringSync(SchemaCommand.schema());
-    stdout.writeln('created ${dir.path}/flowcheck.schema.json (VS Code / Android Studio autocomplete)');
+    stdout.writeln('$ok${term.bold('created')} ${dir.path}/flowcheck.schema.json (VS Code / Android Studio autocomplete)');
     final gi = File('.gitignore');
     final lines = gi.existsSync() ? gi.readAsLinesSync() : <String>[];
     final add = ['flowcheck_report/', 'integration_test/flowcheck_generated_test.dart', 'test_driver/flowcheck_driver.dart'].where((l) => !lines.contains(l)).toList();
     if (add.isNotEmpty) gi.writeAsStringSync('${lines.join('\n')}\n# flowcheck\n${add.join('\n')}\n');
-    stdout.writeln('\nnext: dart run flowcheck run flowcheck/login.json -d <device>');
-    stdout.writeln('actions: ${FlowParser.actions.join(', ')}');
+    stdout.writeln(term.dim('\nnext: dart run flowcheck run flowcheck/login.json -d <device>'));
+    stdout.writeln(term.dim('actions: ${FlowParser.actions.join(', ')}'));
     return 0;
   }
 }
