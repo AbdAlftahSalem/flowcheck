@@ -89,7 +89,11 @@ Integrate flowcheck into this Flutter project. Follow these steps exactly:
    text, fix the flow file. If the app itself is broken (overflow,
    exception, broken image), do not hide it — report the step,
    the problem, and link its screenshot.
-8. Show me the final summary table when you are done.
+8. If anything is unclear (an action, a setting, an error message),
+   read the official docs at https://pub.dev/packages/flowcheck and
+   the source at https://github.com/AbdAlftahSalem/flowcheck first.
+   Do not guess flow syntax — use only documented actions and fields.
+9. Show me the final summary table when you are done.
 ```
 
 ---
