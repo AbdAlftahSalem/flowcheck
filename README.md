@@ -57,6 +57,43 @@ Choose what fails a run with `"fail_on": ["overflow", "exception", "clipped_text
 
 ---
 
+## Set up with your AI assistant (copy-paste prompt)
+
+Don't want to read the setup below? Copy this prompt into your AI assistant (ChatGPT, Claude, Cursor, Copilot…) while it's open on your Flutter project, and it will wire up flowcheck for you:
+
+```
+Integrate flowcheck into this Flutter project. Follow these steps exactly:
+
+1. Add to dev_dependencies in pubspec.yaml:
+     integration_test:
+       sdk: flutter
+     flutter_driver:        # only needed for phones and emulators
+       sdk: flutter
+     flowcheck: ^0.5.0
+2. Run `flutter pub get`.
+3. Run `dart run flowcheck init` to generate flowcheck/login.json and the
+   JSON schema. Then read lib/main.dart (and the screens it opens) and
+   rewrite the sample flow so every step matches the real UI: use the exact
+   visible text, field labels/hints, or widget keys from the app.
+   Do not invent widget text that is not in the code.
+4. Never put real passwords, tokens or personal data in flow files.
+   Use ${env.VAR} placeholders and a dedicated test account.
+5. Validate with: dart run flowcheck validate flowcheck/login.json
+   Fix every validation error before running.
+6. Run headless first:
+     dart run flowcheck run flowcheck/login.json -d vm
+   Only use a real device/emulator (-d <device>) if one is connected
+   and authorized.
+7. Open flowcheck_report/index.html. Summarize passed / failed / warnings
+   per step. If a step fails because the flow file points at the wrong
+   text, fix the flow file. If the app itself is broken (overflow,
+   exception, broken image), do not hide it — report the step,
+   the problem, and link its screenshot.
+8. Show me the final summary table when you are done.
+```
+
+---
+
 ## Setup (2 minutes)
 
 1. Add to `dev_dependencies` in your app's `pubspec.yaml`:
