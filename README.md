@@ -59,7 +59,7 @@ Choose what fails a run with `"fail_on": ["overflow", "exception", "clipped_text
 
 ## Set up with your AI assistant (copy-paste prompt)
 
-Don't want to read the setup below? Copy this prompt into your AI assistant (ChatGPT, Claude, Cursor, Copilot…) while it's open on your Flutter project, and it will wire up flowcheck for you and add a CI job that runs the flows on every push:
+Don't want to read the setup below? Copy this prompt into your AI assistant (ChatGPT, Claude, Cursor, Copilot…) while it's open on your Flutter project, and it will wire up flowcheck for you, plus a CI job that runs the flows on every push:
 
 ```
 Integrate flowcheck into this Flutter project. Follow these steps exactly:
