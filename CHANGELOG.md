@@ -1,3 +1,14 @@
+## Unreleased
+
+- **Strict flow files**: a key flowcheck does not know is now an error with a suggestion (`"timout_ms"` -> did you mean `"timeout_ms"`?) instead of being silently ignored, and a value of the wrong type (`"timeout_ms": "3000"`) is a readable `FormatException` instead of a raw Dart crash. This covers step keys, target objects, flow settings, `check_matrix`, `window` and `device`.
+- **Icons**: `{"icon": "..."}` now accepts 50+ Material icon names (was 22, including `camera`), and an unknown name fails in `validate` with the supported list instead of waiting for a 20 s timeout.
+- **CLI**: an unexpected error prints one line instead of a stack trace (`FLOWCHECK_DEBUG=1` brings the trace back).
+- **Video**: reaching the frame cap (900 frames, about 2m42s per flow) now prints a line saying the rest of the run is not recorded, and the cap is documented in the README.
+- **Baseline file names** are cut on whole code points, so a description with an emoji no longer produces a broken file name.
+- **Locator**: without an explicit `index`, a target whose first match is hidden now uses another match that is on screen instead of timing out.
+- **Docs**: the 0.3.0 note about clearing app data on every flow is corrected (it is `--clear-data`), and `network` and `set_device` are in the actions table.
+- CI: GitHub Actions runs `flutter analyze` and `flutter test` on every push and pull request.
+
 ## 0.5.1
 
 - Docs: the README now starts with a copy-paste prompt for AI assistants that wires flowcheck into a Flutter project end to end (dependencies, `init`, aligning the sample flow to the real UI, validate, headless run, reading the report), and points the assistant at the pub.dev page and source repo instead of guessing flow syntax. No code changes.
@@ -17,7 +28,7 @@
 - **Complete JSON schema (`flowcheck schema`)**: covers every v0.4 action and setting (`network`, `accessibility`, `baseline`, `window`, `loader_types`, `tappable_types`, `page_types`, `device.audio`, `check_matrix.themes`/`locales`, etc.).
 - **Fixes from code review**: fixed `shared_preferences` mock to handle typed setters (`setBool`/`setInt`/`setDouble`/`setString`/`setStringList`) and `getAllWithParameters`/`clearWithParameters`; fixed ANSI column alignment in `summaryLines()`; fixed `--chain` flow numbering and report sorting before HTML/JUnit write; fixed `DeviceSim` lifecycle so startup install never leaks `FakeImagePicker`; supported Groovy single-quoted `applicationId` and guarded `adb pm clear` against non-Android targets and uninstalled apps; removed unnecessary imports.
 
-- Every flow now runs on a fresh app: one invocation per flow, and on Android the app's data is cleared first (`adb pm clear`), so no flow sees another flow's login or drafts. `--chain` keeps the old continue-from-each-other behavior.
+- Every flow now runs in its own test process, so no flow sees another flow's in-memory state. On Android, pass `--clear-data` to also wipe the app's data first (`adb pm clear`), so a flow starts logged out and empty; the default keeps the installed app's data. `--chain` keeps the old continue-from-each-other behavior.
 - New device `-d vm`: run headless on the Flutter tester, no emulator or phone needed (CI).
 - The run view survives real phones: the `I/flutter` echo is stripped, flutter's own test chatter is filtered, each phase prints once, and step problems get one dim sub-row each.
 - Headless runs fake the startup storage plugins (secure storage, shared preferences, path_provider in memory) so apps that read tokens at startup run without a device.
