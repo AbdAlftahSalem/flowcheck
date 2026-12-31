@@ -2,7 +2,9 @@ import 'package:flutter/cupertino.dart' show CupertinoTextField;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../model/icon_names.dart';
 import '../model/target.dart';
+import 'icon_lookup.dart';
 
 /// Finds widgets for a [Target], waiting for them to appear.
 class Locator {
@@ -24,26 +26,13 @@ class Locator {
     }
     if (t.type != null) return find.byWidgetPredicate((w) => w.runtimeType.toString() == t.type);
     if (t.icon != null) {
-      return find.byWidgetPredicate((w) => w is Icon && w.icon != null && _iconName(w.icon!) == t.icon);
+      return find.byWidgetPredicate((w) => w is Icon && w.icon != null && iconNameOf(w.icon!) == t.icon);
     }
     throw Exception('the step does not say which widget (key, text, text_contains, label, type or icon)');
   }
 
-  /// Material icons a flow can name with {"icon": "..."}.
-  static final Map<String, IconData> _icons = {
-    'add': Icons.add, 'search': Icons.search, 'menu': Icons.menu, 'close': Icons.close, 'arrow_back': Icons.arrow_back,
-    'arrow_forward': Icons.arrow_forward, 'settings': Icons.settings, 'home': Icons.home, 'person': Icons.person,
-    'edit': Icons.edit, 'delete': Icons.delete, 'more_vert': Icons.more_vert, 'more_horiz': Icons.more_horiz,
-    'check': Icons.check, 'favorite': Icons.favorite, 'share': Icons.share, 'notifications': Icons.notifications,
-    'filter_list': Icons.filter_list, 'refresh': Icons.refresh, 'camera': Icons.camera_alt, 'logout': Icons.logout,
-  };
-
-  static String? _iconName(IconData d) {
-    for (final e in _icons.entries) {
-      if (e.value == d) return e.key;
-    }
-    return null;
-  }
+  /// Material icons a flow can name with {"icon": "..."} (see model/icons.dart).
+  static Set<String> get iconNames => flowcheckIconNames;
 
   static bool _onButton(Element e) {
     var hit = false;
@@ -74,6 +63,15 @@ class Locator {
         final el = els[t.index];
         final one = find.byElementPredicate((e) => e == el, description: t.toString());
         if (one.hitTestable().evaluate().isNotEmpty) return one;
+        // The match at this index is hidden or covered. Without an explicit
+        // index, another match for the same text may be on screen (a title and
+        // a list row), so use that one instead of waiting for a timeout.
+        if (t.index == 0) {
+          for (final other in els) {
+            final o = find.byElementPredicate((e) => e == other, description: t.toString());
+            if (o.hitTestable().evaluate().isNotEmpty) return o;
+          }
+        }
         if (!scrolled) {
           scrolled = true;
           try {
