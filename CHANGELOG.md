@@ -8,6 +8,7 @@
 - **Locator**: without an explicit `index`, a target whose first match is hidden now uses another match that is on screen instead of timing out.
 - **Docs**: the 0.3.0 note about clearing app data on every flow is corrected (it is `--clear-data`), and `network` and `set_device` are in the actions table.
 - CI: GitHub Actions runs `flutter analyze` and `flutter test` on every push and pull request.
+- **Docs**: the copy-paste AI setup prompt now also sets up CI/CD: a GitHub Actions workflow that runs the flows headless on every push and pull request, uploads the report, fails the job on a failed step, and keeps the test password in a secret. A new README section shows that workflow.
 
 ## 0.5.1
 
