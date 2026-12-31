@@ -47,6 +47,13 @@ class FlowcheckCli {
     } on StateError catch (e) {
       stderr.writeln(term.red(e.message));
       return 1;
+    } catch (e) {
+      // A flow file must never end in a raw Dart stack trace.
+      stderr.writeln(term.red('$e'));
+      if (Platform.environment['FLOWCHECK_DEBUG'] == '1') {
+        stderr.writeln(StackTrace.current);
+      }
+      return 1;
     }
   }
 
