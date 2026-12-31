@@ -155,7 +155,7 @@ A target is the visible text, or an object:
 | `{"key": "login_btn"}` | `ValueKey<String>('login_btn')` |
 | `{"label": "Back"}` | a semantics label or tooltip |
 | `{"type": "FloatingActionButton"}` | a widget by its type |
-| `{"icon": "add"}` | a Material icon |
+| `{"icon": "add"}` | a Material icon by name (50+ names; an unknown one fails in `validate` and lists them) |
 | `"index": 2` | the 3rd match |
 
 Text fields are found by their **label**, **hint**, or the **text written above them**: `{"enter_text": "Email"}`.
@@ -189,6 +189,8 @@ If the widget is below the fold, flowcheck scrolls it into view by itself.
 | `check` | `{"check": "screen", "sizes": [[360,640]], "text_scales": [1.3]}` | check the screen now, also at other sizes and font sizes |
 | `screenshot` | `{"screenshot": "cart"}` | a named screenshot |
 | `explore` | `{"explore": "screen", "max": 20, "deny": ["Pay"]}` | **tap every button on this screen by itself**, check each screen it opens, come back |
+| `set_device` | `{"set_device": {"permissions": {"camera": "deny"}}}` | change what the fake phone answers from here on |
+| `network` | `{"network": "offline"}` · `{"network": "slow", "delay_ms": 3000}` | simulate offline / slow network for the steps that follow (see below) |
 | `set` | `{"set": {"farm": "Farm 1"}}` | set a variable (`${farm}`) |
 | `repeat` | `{"repeat": 3, "steps": [...]}` | repeat (`${i}` = 0, 1, 2) |
 | `if` | `{"if": "Allow", "then": [{"tap": "Allow"}]}` | run steps only if something is on screen (permission dialogs, onboarding) |
@@ -267,6 +269,7 @@ junit.xml                 for CI (GitHub Actions, GitLab, Codemagic)
 <flow>/report.html        every step, its screenshot, its problems; filter failed / warnings; tap to zoom
 <flow>/report.json        the same as data
 <flow>/run.mp4            the whole run as a video, with a blue ring where each tap landed (needs ffmpeg)
+                            (capped at 900 frames, about 2m42s per flow; a longer flow prints a note)
 <flow>/shots/             step screenshots and the size / font variants
 ```
 

@@ -39,8 +39,18 @@ class FrameRecorder {
     _tapAt = DateTime.now();
   }
 
+  bool _capped = false;
+
   Future<void> tick({bool force = false}) async {
-    if (!enabled || frames.length >= maxFrames) return;
+    if (!enabled) return;
+    if (frames.length >= maxFrames) {
+      if (!_capped) {
+        _capped = true;
+        print('FLOWCHECK video: $maxFrames frames reached '
+            '(~${(maxFrames * everyMs / 1000).round()}s), the rest of this flow is not recorded');
+      }
+      return;
+    }
     final now = DateTime.now();
     if (!force && now.difference(_last).inMilliseconds < everyMs) return;
     _last = now;
