@@ -1,6 +1,7 @@
 import '../device/device_settings.dart';
 import 'dart:convert';
 
+import 'icon_names.dart';
 import 'step_spec.dart';
 
 /// Screen sizes and text scales a `check` runs the screen at.
@@ -33,13 +34,12 @@ class CheckMatrix {
     if (v is! Map) return const CheckMatrix();
     return CheckMatrix(
       sizes: [
-        for (final s in (v['sizes'] as List? ?? const []))
-          if (s is List && s.length == 2)
-            ((s[0] as num).toDouble(), (s[1] as num).toDouble()),
+        for (final s in _asList(v['sizes'], 'check_matrix.sizes'))
+          _pair(s, 'check_matrix.sizes'),
       ],
       textScales: [
-        for (final t in (v['text_scales'] as List? ?? const []))
-          (t as num).toDouble()
+        for (final t in _asList(v['text_scales'], 'check_matrix.text_scales'))
+          _num(t, 'check_matrix.text_scales').toDouble()
       ],
       themes: [
         for (final t in (v['themes'] as List? ?? const []))
@@ -169,8 +169,8 @@ class FlowSettings {
   final List<String> exploreDeny;
 
   factory FlowSettings.parse(Map<String, dynamic> j) => FlowSettings(
-        settleMs: (j['settle_ms'] as num?)?.toInt() ?? 600,
-        timeoutMs: (j['timeout_ms'] as num?)?.toInt() ?? 20000,
+        settleMs: _numOrNull(j['settle_ms'], 'settle_ms')?.toInt() ?? 600,
+        timeoutMs: _numOrNull(j['timeout_ms'], 'timeout_ms')?.toInt() ?? 20000,
         checkEveryStep: j['check_every_step'] != false,
         disabledChecks: j['checks'] is Map
             ? {
@@ -181,25 +181,25 @@ class FlowSettings {
         video: j['video'] != false,
         showTaps: j['show_taps'] != false,
         waitForData: j['wait_for_data'] != false,
-        dataTimeoutMs: (j['data_timeout_ms'] as num?)?.toInt() ?? 15000,
-        slowStepMs: (j['slow_step_ms'] as num?)?.toInt() ?? 8000,
+        dataTimeoutMs: _numOrNull(j['data_timeout_ms'], 'data_timeout_ms')?.toInt() ?? 15000,
+        slowStepMs: _numOrNull(j['slow_step_ms'], 'slow_step_ms')?.toInt() ?? 8000,
         device: DeviceSettings.parse(j['device']),
         realDevice: _realDevice(j),
         missingPluginIsWarning: j['missing_plugin_is_warning'] == true,
-        duplicateRequestMin: (j['duplicate_request_min'] as num?)?.toInt() ?? 2,
+        duplicateRequestMin: _numOrNull(j['duplicate_request_min'], 'duplicate_request_min')?.toInt() ?? 2,
         baseline: j['baseline'] == true
             ? 'flowcheck/baseline'
             : (j['baseline'] is String ? j['baseline'] as String : null),
         updateBaseline: j['update_baseline'] == true,
         accessibility: j['accessibility'] == true,
-        visualThreshold: (j['visual_threshold'] as num?)?.toDouble() ?? 0.5,
+        visualThreshold: _numOrNull(j['visual_threshold'], 'visual_threshold')?.toDouble() ?? 0.5,
         failOn: j['fail_on'] is List
             ? {for (final k in j['fail_on'] as List) k.toString()}
             : const {'overflow', 'exception', 'image_error'},
         matrix: CheckMatrix.parse(j['check_matrix']),
         window: _window(j['window']),
         windowDpr: j['window'] is Map
-            ? ((j['window'] as Map)['dpr'] as num?)?.toDouble()
+            ? _numOrNull((j['window'] as Map)['dpr'], 'window.dpr')?.toDouble()
             : null,
         loaderTypes: j['loader_types'] is List
             ? {for (final t in j['loader_types'] as List) t.toString()}
@@ -228,11 +228,15 @@ class FlowSettings {
 
 /// {"window": {"width": 390, "height": 844, "dpr": 3}} or {"window": [390, 844]}.
 (double, double)? _window(Object? v) {
-  if (v is List && v.length == 2 && v[0] is num && v[1] is num)
-    return ((v[0] as num).toDouble(), (v[1] as num).toDouble());
-  if (v is Map && v['width'] is num && v['height'] is num)
-    return ((v['width'] as num).toDouble(), (v['height'] as num).toDouble());
-  return null;
+  if (v == null) return null;
+  if (v is List && v.length == 2) return _pair(v, 'window');
+  if (v is Map) {
+    final w = v['width'], h = v['height'];
+    if (w == null && h == null) return null;
+    return (_num(w, 'window.width').toDouble(), _num(h, 'window.height').toDouble());
+  }
+  throw FormatException('"window" must be [width, height] or '
+      '{"width": 390, "height": 844}, got ${_typeName(v)}');
 }
 
 /// A whole flow file.
@@ -289,6 +293,7 @@ class FlowParser {
   };
 
   static UiFlow parse(Map<String, dynamic> j) {
+    _checkKeys(j.keys, _flowKeys, 'the flow');
     final steps = _steps(j['steps'], 'steps');
     final settings = FlowSettings.parse(j);
     bool hasDeviceChange(List<StepSpec> list) => list.any((step) =>
@@ -300,7 +305,7 @@ class FlowParser {
     }
     return UiFlow(
       name: (j['name'] ?? 'flow').toString(),
-      description: j['description'] as String?,
+      description: _strOrNull(j['description'], 'description'),
       steps: steps,
       settings: settings,
       vars: {
@@ -328,13 +333,28 @@ class FlowParser {
       throw FormatException(
           '$where: one action per step, found ${found.join(" and ")}');
     final action = found.single;
+    _checkKeys(m.keys.where((k) => k != action),
+        {..._stepCommonKeys, ...?_actionExtraKeys[action]}, where);
+    final arg = m[action];
+    if (arg is Map) {
+      if (_targetActions.contains(action)) {
+        _checkKeys(arg.keys, _targetKeys, '$where: ${action}');
+      }
+      final icon = arg['icon'];
+      if (icon is String && !flowcheckIconNames.contains(icon)) {
+        throw FormatException('$where: unknown icon "$icon"'
+            '${_suggest(icon, flowcheckIconNames)}\n'
+            '  supported icons: ${(flowcheckIconNames.toList()..sort()).join(', ')}');
+      }
+    }
     return StepSpec(
       action: action,
-      arg: m[action],
+      arg: arg,
       raw: m,
-      note: m['note'] as String?,
+      note: _strOrNull(m['note'], 'note'),
       timeoutMs:
-          (m['timeout_ms'] as num?)?.toInt() ?? (m['ms'] as num?)?.toInt(),
+          _numOrNull(m['timeout_ms'], 'timeout_ms')?.toInt() ??
+              _numOrNull(m['ms'], 'ms')?.toInt(),
       optional: m['optional'] == true,
       children: m['steps'] != null
           ? _steps(m['steps'], '$where.steps')
@@ -344,6 +364,172 @@ class FlowParser {
     );
   }
 }
+
+
+/// Keys a step may carry next to its action key.
+const _stepCommonKeys = {'note', 'timeout_ms', 'ms', 'optional', 'steps', 'then', 'else'};
+
+/// Extra keys each action accepts next to its action key.
+const _actionExtraKeys = <String, Set<String>>{
+  'enter_text': {'value', 'submit'},
+  'expect_value': {'value'},
+  'expect_count': {'count', 'min', 'max'},
+  'scroll': {'by', 'within'},
+  'scroll_until': {'max_scrolls', 'within'},
+  'swipe': {'direction', 'distance'},
+  'drag': {'by'},
+  'pull_to_refresh': {'within'},
+  'check': {'sizes', 'text_scales', 'themes', 'locales', 'accessibility'},
+  'explore': {'max', 'deny', 'include_tabs'},
+  'wait_until': {'ignore_types'},
+  'network': {'delay_ms', 'only'},
+};
+
+/// Actions whose value is a widget target, so an object value may only use
+/// target keys.
+const _targetActions = {
+  'tap',
+  'double_tap',
+  'long_press',
+  'expect',
+  'expect_gone',
+  'expect_count',
+  'expect_value',
+  'clear_text',
+  'enter_text',
+  'scroll_until',
+  'drag',
+  'pull_to_refresh',
+  'if',
+};
+
+/// Keys a target object may use.
+const _targetKeys = {
+  'key',
+  'text',
+  'text_contains',
+  'label',
+  'type',
+  'icon',
+  'index',
+  'target',
+  'x',
+  'y',
+};
+
+/// Settings a flow file may have at the top level.
+const _flowKeys = {
+  r'$schema',
+  'name',
+  'description',
+  'vars',
+  'settle_ms',
+  'timeout_ms',
+  'device_mode',
+  'checks',
+  'check_every_step',
+  'video',
+  'window',
+  'loader_types',
+  'tappable_types',
+  'page_types',
+  'wait_for_data',
+  'data_timeout_ms',
+  'missing_plugin_is_warning',
+  'duplicate_request_min',
+  'baseline',
+  'update_baseline',
+  'visual_threshold',
+  'accessibility',
+  'device',
+  'show_taps',
+  'slow_step_ms',
+  'fail_on',
+  'check_matrix',
+  'explore_deny',
+  'steps',
+};
+
+/// Rejects a key flowcheck does not know, so a typo (`timout_ms`) fails in
+/// `flowcheck validate` instead of being ignored at run time.
+void _checkKeys(Iterable<Object?> keys, Set<String> known, String where) {
+  for (final k in keys) {
+    final name = '$k';
+    if (known.contains(name)) continue;
+    throw FormatException('$where: unknown key "$name"'
+        '${_suggest(name, known)}\n'
+        '  known keys: ${(known.toList()..sort()).join(', ')}');
+  }
+}
+
+/// ` — did you mean "x"?` when the name is close to a known one.
+String _suggest(String name, Iterable<String> known) {
+  final lower = name.toLowerCase();
+  for (final k in known) {
+    if (k.toLowerCase() == lower) return ' (keys are case-sensitive: use "$k")';
+  }
+  String? best;
+  var bestDistance = 3;
+  for (final k in known) {
+    final d = _editDistance(lower, k.toLowerCase());
+    if (d < bestDistance) {
+      bestDistance = d;
+      best = k;
+    }
+  }
+  return best == null ? '' : ' — did you mean "$best"?';
+}
+
+int _editDistance(String a, String b) {
+  var previous = List<int>.generate(b.length + 1, (i) => i);
+  for (var i = 0; i < a.length; i++) {
+    final current = List<int>.filled(b.length + 1, 0);
+    current[0] = i + 1;
+    for (var j = 0; j < b.length; j++) {
+      final cost = a.codeUnitAt(i) == b.codeUnitAt(j) ? 0 : 1;
+      var best = previous[j + 1] + 1;
+      if (current[j] + 1 < best) best = current[j] + 1;
+      if (previous[j] + cost < best) best = previous[j] + cost;
+      current[j + 1] = best;
+    }
+    previous = current;
+  }
+  return previous[b.length];
+}
+
+List _asList(Object? v, String name) {
+  if (v == null) return const [];
+  if (v is List) return v;
+  throw FormatException('"$name" must be a list, got ${_typeName(v)}');
+}
+
+num _num(Object? v, String name) {
+  if (v is num) return v;
+  throw FormatException('"$name" must be a number, got ${_typeName(v)}');
+}
+
+num? _numOrNull(Object? v, String name) {
+  if (v == null) return null;
+  if (v is num) return v;
+  throw FormatException('"$name" must be a number, got ${_typeName(v)}'
+      '${v is String ? ' (write it without quotes: $v)' : ''}');
+}
+
+String? _strOrNull(Object? v, String name) {
+  if (v == null) return null;
+  if (v is String) return v;
+  throw FormatException('"$name" must be text, got ${_typeName(v)}');
+}
+
+(double, double) _pair(Object? v, String name) {
+  if (v is List && v.length == 2) {
+    return (_num(v[0], name).toDouble(), _num(v[1], name).toDouble());
+  }
+  throw FormatException('"$name" must be [width, height], got $v');
+}
+
+String _typeName(Object? v) =>
+    v == null ? 'nothing' : (v is String ? 'text' : v.runtimeType.toString());
 
 bool _realDevice(Map<String, dynamic> json) {
   final mode = json['device_mode'] ?? 'simulated';
