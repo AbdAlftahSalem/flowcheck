@@ -242,25 +242,13 @@ lib/src/checks/     one file per check + screen_scanner.dart + error_collector.d
 lib/src/explore/    explorer.dart                              the auto-tapper
 lib/src/capture/    frame_recorder.dart                        screenshots, video frames, tap ring
 lib/src/report/     html, json, junit writers
-lib/src/cli/        commands (run, init, validate, schema), generator, video
+lib/src/cli/        commands (run, devices, init, validate, schema), generator, video
 ```
 
 Adding an action: a class extending `FlowAction` in `actions/`, listed in `ActionRegistry` and `FlowParser.actions`.
 Adding a check: a class extending `ScreenCheck` in `checks/`, listed in `ScreenScanner.all`.
 
 ---
-
-## Notes
-
-- **Works with any state management.** flowcheck starts your app through its own `main()` and drives it through the widget tree and the `Navigator`. It does not import or know GetX, Bloc, Riverpod, Provider or anything else.
-- **Material and Cupertino apps both work.** Spinners (`CircularProgressIndicator`, `CupertinoActivityIndicator`) are recognised as loaders; add your own with `loader_types`. Text fields are found by label or hint (`TextField`) or placeholder (`CupertinoTextField`).
-- **Snackbars and toasts: match them by text** (`{"expect": {"text_contains": "Saved"}}`). Libraries such as GetX, fluttertoast or other overlay packages do not show a `SnackBar` widget, so `{"type": "SnackBar"}` only works for the Material `ScaffoldMessenger`.
-- **Install it under `dev_dependencies` only**, with `integration_test`. flowcheck needs `flutter_test`, which is why it is not for app dependencies.
-- **Mobile first.** Android emulator/phone and iPhone simulator run through `flutter drive`. Web is not supported (the package uses `dart:io`).
-- Your app's `main()` must start the app (it usually does). Services that need a real phone (push, camera) behave as they do in any integration test.
-- On a phone the report travels back through the test driver; on desktop it is written directly.
-- Real backend: flowcheck taps for real. Point it at a test server and a test account.
-
 
 ## Waiting for the API, and seeing what it did
 
@@ -314,7 +302,7 @@ No system dialog ever opens during a run. The flow says what the phone answers:
 
 The `example/` app is a profile page with a camera button and a location button; `example/flowcheck/camera_and_location.json` runs all three cases on it.
 
-Tested: Linux desktop end to end (`camera_and_location`, `themes_and_rtl`, and `network_and_a11y` all pass with 0 warnings) plus unit/widget tests; the example app ships Android config, but physical Android/iOS devices and Windows raw terminal mode have not yet been verified on real hardware.
+Tested: Linux desktop end to end (`camera_and_location`, `themes_and_rtl`, and `network_and_a11y` all pass with 0 warnings), headless runs on Windows too (`-d vm`), plus the unit/widget test suite; the example app ships Android config, but physical Android/iOS devices and Windows raw terminal mode have not yet been verified on real hardware.
 
 
 ## Dark mode and right-to-left
@@ -374,15 +362,6 @@ Run Flutter's WCAG contrast and screen-reader label guidelines on any screen:
 
 Or enable it for every `check` step with `"accessibility": true` at the top of the flow. Reports `text_contrast` (below 4.5:1 / 3:1 large text) and `unlabeled_button` (tappable icons/controls missing a semantic label or tooltip).
 
-## Tests of flowcheck itself
-
-```
-flutter test
-```
-
-runs the package's own test suite (102 tests covering the flow parser, variables, targets, step results, baseline comparison, network conditions, accessibility checks, device/microphone mocks, CLI device picker, schema completeness, and HTML/JUnit/terminal writers).
-
-
 ## Real devices and custom network transports
 
 Set `"device_mode": "real"` in a flow to leave platform plugins installed. The default is `"simulated"`. Real mode cannot be combined with `device` or `set_device`. Native permission dialogs and system UI still require an external platform automation tool or an operator. Use a dedicated test device and account. Flutter widget finders cannot control native dialogs.
@@ -399,3 +378,22 @@ final response = await NetworkWatch.trackExternal(
 ```
 
 The wrapper participates in network waiting and simulated offline or slow conditions. Avoid wrapping requests already observed through `HttpClient`, since that records them twice. Common credential query parameters are redacted in reports. Other URL fields, screenshots and application logs may still contain sensitive data. Browser builds are not supported by the current `dart:io` runner.
+
+## Notes
+
+- **Works with any state management.** flowcheck starts your app through its own `main()` and drives it through the widget tree and the `Navigator`. It does not import or know GetX, Bloc, Riverpod, Provider or anything else.
+- **Material and Cupertino apps both work.** Spinners (`CircularProgressIndicator`, `CupertinoActivityIndicator`) are recognised as loaders; add your own with `loader_types`. Text fields are found by label or hint (`TextField`) or placeholder (`CupertinoTextField`).
+- **Snackbars and toasts: match them by text** (`{"expect": {"text_contains": "Saved"}}`). Libraries such as GetX, fluttertoast or other overlay packages do not show a `SnackBar` widget, so `{"type": "SnackBar"}` only works for the Material `ScaffoldMessenger`.
+- **Install it under `dev_dependencies` only**, with `integration_test`. flowcheck needs `flutter_test`, which is why it is not for app dependencies.
+- **Mobile first.** Android emulator/phone and iPhone simulator run through `flutter drive`. Web is not supported (the package uses `dart:io`).
+- Your app's `main()` must start the app (it usually does). Services that need a real phone (push, camera) behave as they do in any integration test.
+- On a phone the report travels back through the test driver; on desktop it is written directly.
+- Real backend: flowcheck taps for real. Point it at a test server and a test account.
+
+## Tests of flowcheck itself
+
+```
+flutter test
+```
+
+runs the package's own test suite (102 tests covering the flow parser, variables, targets, step results, baseline comparison, network conditions, accessibility checks, device/microphone mocks, CLI device picker, schema completeness, and HTML/JUnit/terminal writers).
