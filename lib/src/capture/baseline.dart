@@ -28,7 +28,10 @@ class Baseline {
 
   static String keyFor(String path, String description) {
     final clean = description.replaceAll(RegExp(r'[^A-Za-z0-9\u0600-\u06FF]+'), '_');
-    final short = clean.length > 40 ? clean.substring(0, 40) : clean;
+    // Cut on whole code points, so a name never ends inside an emoji.
+    final points = clean.runes.toList();
+    final short =
+        points.length > 40 ? String.fromCharCodes(points.take(40)) : clean;
     return '${path.replaceAll('.', '-')}_$short';
   }
 

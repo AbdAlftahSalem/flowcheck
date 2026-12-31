@@ -12,7 +12,7 @@ void main() {
         'settle_ms': 900,
         'steps': [
           {'tap': 'Sign in', 'note': 'open the form'},
-          {'enter_text': {'into': 'Email', 'text': r'${user}'}},
+          {'enter_text': 'Email', 'value': r'${user}'},
         ],
       });
       expect(f.name, 'login');
